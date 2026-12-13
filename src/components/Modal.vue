@@ -13,7 +13,7 @@
           <div class="modal-content">
             <div class="modal-header">
               <h5 id="modal-1-title" class="modal-title">What is Write Concise?</h5>
-              <button type="button" class="close" aria-label="Close" @click="$emit('close')">&times;</button>
+              <button type="button" class="btn-close" aria-label="Close" @click="$emit('close')"></button>
             </div>
             <div class="modal-body">
               <p>Write Concise is a tool to help you write better by writing less based on my editing workflow.</p> 

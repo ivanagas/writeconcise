@@ -152,6 +152,6 @@ test('long keyword shows a dismissible warning', async ({ page }) => {
   await addKeyword(page, 'this is a really long keyword phrase')
   const alert = page.locator('.alert-danger')
   await expect(alert).toContainText("That's a long keyword")
-  await alert.locator('.close').click()
+  await alert.getByRole('button', { name: 'Close' }).click()
   await expect(alert).toHaveCount(0)
 })

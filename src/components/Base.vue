@@ -1,6 +1,6 @@
 <template>
   <div>
-    <div class="pt-4 pb-3 pl-4">
+    <div class="pt-4 pb-3 ps-4">
       <h3>Write Concise</h3> 
       <h5 class="text-info"><span class="modal-btn" @click="showModal = true">About</span></h5>
     </div>
@@ -38,7 +38,7 @@
           </div>
         </div>
       </div>
-      <div class="col-md-4 col-lg-3 pl-5 pt-4 pr-5 pl-md-0 pt-md-0">
+      <div class="col-md-4 col-lg-3 ps-5 pt-4 pe-5 ps-md-0 pt-md-0">
         <highlight ref="highlight" @keywordChange="replaceContent" />
         <uncommon :wordArray="wordArray" />
         <word-count 
