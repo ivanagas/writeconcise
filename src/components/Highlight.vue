@@ -37,16 +37,16 @@
             />
           </div>
           <div v-if="warning" class="row mt-3">
-            <div class="alert alert-danger alert-dismissible w-100 mb-2 mr-4" role="alert">
+            <div class="alert alert-danger alert-dismissible w-100 mb-2 me-4" role="alert">
               {{ warning }}
-              <button type="button" class="close" aria-label="Close" @click="clearWarning">&times;</button>
+              <button type="button" class="btn-close" aria-label="Close" @click="clearWarning"></button>
             </div>
           </div>
           <div class="row">
             <div 
               v-for='(inputKeyword, index) in keywordList' 
               :key='inputKeyword' 
-              class='keyword-input__keyword float-left mr-2 mb-1 rounded'
+              class='keyword-input__keyword float-start me-2 mb-1 rounded'
             >
               <span @click='removeKeyword(index)'>x</span>
               {{ inputKeyword }}

@@ -7,15 +7,15 @@
     </div>
     <div v-show="open" id="checks">
       <div class="row">
-        <div class="custom-control custom-switch">
+        <div class="form-check form-switch">
           <input 
             type="checkbox"
-            class="custom-control-input"
+            class="form-check-input"
             id="contractionSwitch"
             v-model="highlightContractions"
             @change="flipContractions()"
           >
-          <label class="custom-control-label" for="contractionSwitch">
+          <label class="form-check-label" for="contractionSwitch">
             <h5>
               Contractions
             </h5>
@@ -23,15 +23,15 @@
         </div>
       </div>
       <div class="row">
-        <div class="custom-control custom-switch">
+        <div class="form-check form-switch">
           <input 
             type="checkbox" 
-            class="custom-control-input" 
+            class="form-check-input" 
             id="lyWordsSwitch"
             v-model="highlightLyWords"
             @change="flipLyWords()"
           >
-          <label class="custom-control-label" for="lyWordsSwitch">
+          <label class="form-check-label" for="lyWordsSwitch">
             <h5>
               "-ly" Words
             </h5>
@@ -81,7 +81,7 @@ export default {
   .checks:hover {
     text-decoration: underline;
   }
-  .custom-control-input:checked ~ .custom-control-label::before { 
+  .form-check-input:checked { 
     border-color: #ffc107 !important;
     background-color: #ffc107 !important;
   }
