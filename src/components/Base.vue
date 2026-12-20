@@ -6,46 +6,41 @@
     </div>
     <div class="row justify-content-between">
       <div class="col-md-8 col-lg-7 mb-5">
+        <div class="editor-actions pb-2 ps-4">
+          <span v-if="editorEmpty" class="text-info try-example" @click="tryExample">Try an example</span>
+          <span v-else class="text-info clear-text" @click="clearText">Clear text</span>
+        </div>
         <div class="hashtag-textarea">
-          <div 
+          <div
             id="input-overlay"
             class="overlay"
-            >Write Concise is a tool to help you write better by writing less. 
-            Entering words or phrases under "Highlight" makes it easy to remove or replace them in the text.
-            <br><br>Click "Try It" see what it looks like on the example below.
-            <br><br>It is a nice thing to write very concisely.
-            A number of important people think concise writing is pretty great.
-            I believe Write Concise will definitely improve your writing.
-            <br><br>Click here and replace all the above text with your own to get started.
-          </div>
-          <div 
-            id="good-input" 
+            ></div>
+          <div
+            id="good-input"
             class="true-text"
             wrap="soft"
             contenteditable="true"
             spellcheck="false"
-            placeholder="Write or paste something to get started..."
+            placeholder="Paste or write your text here, then use Highlight to find words to cut."
             oninput="if(this.innerHTML.trim()==='<br>')this.innerHTML=''"
             autofocus="autofocus"
-            >Write Concise is a tool to help you write better by writing less. 
-            Entering words or phrases under "Highlight" makes it easy to remove or replace them in the text.
-            <br><br>Click "Try It" to see what it looks like on the example below.
-            <br><br>It is a nice thing to write very concisely.
-            A number of important people think concise writing is pretty great.
-            I believe Write Concise will definitely improve your writing.
-            <br><br><span @click="clearText" class="text-info clear-text">Click here</span>
-             to clear the text and get started.
-          </div>
+            ></div>
         </div>
       </div>
       <div class="col-md-4 col-lg-3 ps-5 pt-4 pe-5 ps-md-0 pt-md-0">
-        <highlight ref="highlight" @keywordChange="replaceContent" />
+        <highlight
+          ref="highlight"
+          :editorEmpty="editorEmpty"
+          @keywordChange="replaceContent"
+          @tryIt="loadExample"
+          @moveToEditor="moveToEditor"
+        />
         <uncommon :wordArray="wordArray" />
-        <word-count 
-          :wordArray="wordArray"
+        <word-count
+          :text="editorText"
           :highlightedWordCount="highlightedWordCount"
         />
-        <checks ref="checks" @checkContent="replaceContent" />
+        <checks ref="checks" :counts="checkCounts" @checkContent="replaceContent" />
       </div>
     </div>
     <div class="row"><br><br></div>
@@ -59,6 +54,7 @@ import WordCount from './WordCount.vue';
 import Highlight from './Highlight.vue';
 import Modal from './Modal.vue';
 import Checks from './Checks.vue';
+import { analyze, render, EXAMPLE_TEXT } from './analysis.js';
 
 export default {
   components: {
@@ -71,7 +67,10 @@ export default {
   data () {
     return {
       wordArray: [],
+      editorText: '',
+      editorEmpty: true,
       highlightedWordCount: 0,
+      checkCounts: {},
       showModal: false
     }
   },
@@ -92,12 +91,14 @@ export default {
     document.querySelector("div[contenteditable]").addEventListener("paste", function(e) {
       e.preventDefault();
       var text = e.clipboardData.getData("text/plain");
-      document.execCommand("insertHTML", false, text);
+      // insertText, not insertHTML: pasted plain text that contains markup
+      // must stay text, not become elements in the editor.
+      document.execCommand("insertText", false, text);
       self.replaceContent()
     });
     
     window.onbeforeunload = function() {
-      return "Leaving this page will reset it";
+      if (!self.editorEmpty) return "Leaving this page will reset it";
     };
   },
   methods: {
@@ -123,91 +124,49 @@ export default {
     replaceContent() {
       const target = document.getElementById('good-input');
 
-      // Escape html characters
-      const content = this.escapeHtml(target.innerText)
+      // Trim doubled line breaks that contenteditable adds
+      const text = target.innerText.replace(/^\n\n/gm, '\n')
 
-      // Trim line break code (except Safari browser)
-      const spaceExp = /^\n\n/gm
-      const content2 = content.replace(spaceExp, function() {
-        return '\n'
-      })
-      // Create new text content
-      let replaceContent = this.isSafariBrowser ? content : content2
+      this.editorText = text
+      this.editorEmpty = text.trim() === ''
+      this.wordArray = text.split(' ')
 
-      this.wordArray = replaceContent.split(' ')
-
-      // If highlighting contractions is active
-      // Enclose contractions in a yellow underlined <span> tag
-      if (this.$refs.checks.highlightContractions) {
-        var contractionRegex = new RegExp(/\b\w+('|’)\w+\b/, 'gi')
-        replaceContent = replaceContent.replace(contractionRegex, function(match) {
-          const result = '<span class="text-warning border-bottom border-warning">' + match + '</span>'
-          return result
-        })
-      }
-
-      // If highlighting "-ly" Words is active
-      // Enclose "-ly" Words in a yellow underlined <span> tag
-      if (this.$refs.checks.highlightLyWords) {
-        var lyRegex = new RegExp(/\b\w+ly/, 'gi')
-        replaceContent = replaceContent.replace(lyRegex, function(match) {
-          const result = '<span class="text-warning border-bottom border-warning">' + match + '</span>'
-          return result
-        })
-      }
-
-      // If there are highlight keywords
-      // Enclose keywords in red underlined <span> tag
-      // Keywords are raw user input, so escape regex metacharacters before
-      // building the pattern. Unescaped "(", ")" etc. threw
-      // "SyntaxError: Invalid regular expression" and killed all highlighting.
-      // Only add \b where the keyword edge is a word character -- a boundary
-      // next to punctuation can never match.
-      const toPattern = function(keyword) {
-        const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-        const start = /^\w/.test(keyword) ? '\\b' : ''
-        const end = /\w$/.test(keyword) ? '\\b' : ''
-        return start + escaped + end
-      }
-      // An empty pattern would match at every position, so drop blank
-      // keywords and bail out when nothing usable is left.
-      const keywordPatterns = this.$refs.highlight.keywordList
-        .filter(function(keyword) { return keyword && keyword.length })
-        .map(toPattern)
-
-      if (keywordPatterns.length) {
-        var keywordRegex = new RegExp(keywordPatterns.join('|'), 'gi')
-
-        replaceContent = replaceContent.replace(keywordRegex, function(match) {
-          const result = '<span class="text-danger border-bottom border-danger">' + match + '</span>'
-          return result
-        })
-      }
-  
-      const insertNode = document.getElementById('input-overlay')
-      insertNode.innerHTML = replaceContent
-      
-      // Count number of words highlighted
-      if (keywordPatterns.length) {
-        const count = (str) => {
-          return ((str || '').match(keywordRegex) || []).length
+      const checks = this.$refs.checks
+      const { ranges, counts } = analyze(text, {
+        keywords: this.$refs.highlight.keywordList,
+        checks: {
+          contractions: checks.highlightContractions,
+          lyWords: checks.highlightLyWords,
+          longSentences: checks.highlightLongSentences,
+          passive: checks.highlightPassive,
+          repeated: checks.highlightRepeated
         }
-        this.highlightedWordCount = count(replaceContent)
-      } else {
-        this.highlightedWordCount = 0
-      }
+      })
 
+      document.getElementById('input-overlay').innerHTML = render(text, ranges)
+      this.highlightedWordCount = counts.keywords
+      this.checkCounts = counts
     },
-    escapeHtml(content) {
-      const escapeHashMap = {
-        "&": "&amp;",
-        "\"": "&quot;",
-        "<": "&lt;",
-        ">": "&gt;"
-      };
-      return content.replace(/[&"<>]/g, function(match) {
-        return escapeHashMap[match];
-      });
+    setEditorText(text) {
+      const target = document.getElementById('good-input');
+      target.innerText = text
+      this.replaceContent()
+    },
+    tryExample() {
+      this.$refs.highlight.exampleWords()
+    },
+    loadExample() {
+      if (this.editorEmpty) this.setEditorText(EXAMPLE_TEXT)
+    },
+    // Highlight hands over text that was really someone's writing.
+    // mode: 'replace' or 'append'.
+    moveToEditor({ text, mode }) {
+      const current = document.getElementById('good-input').innerText.trim()
+      if (mode === 'append' && current) {
+        this.setEditorText(current + '\n\n' + text)
+      } else {
+        this.setEditorText(text)
+      }
     },
     clearText() {
       const target = document.getElementById('good-input');
@@ -273,8 +232,29 @@ export default {
     outline: 0;
   }
 
-  .clear-text:hover {
+  .clear-text:hover,
+  .try-example:hover {
     cursor: pointer;
     text-decoration: underline;
+  }
+
+  .editor-actions {
+    font-size: 16px;
+    min-height: 24px;
+  }
+</style>
+
+<style>
+  /* Unscoped: these spans are injected into the overlay with innerHTML. */
+  .wc-long {
+    background-color: rgba(255, 193, 7, 0.18);
+  }
+  .wc-passive {
+    color: #6f42c1;
+    border-bottom: 2px dotted #6f42c1;
+  }
+  .wc-repeat {
+    color: #fd7e14;
+    border-bottom: 2px dashed #fd7e14;
   }
 </style>

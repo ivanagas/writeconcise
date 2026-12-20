@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test')
-const { openApp, clearEditor, addKeyword, openSection } = require('./helpers')
+const { openApp, editor, clearEditor, addKeyword, openSection } = require('./helpers')
 
 const total = page => page.locator('#word-count').getByText('Total:').locator('span')
 const highlighted = page => page.locator('#word-count').getByText('Highlighted:').locator('span')
@@ -34,6 +34,53 @@ test('counts highlighted words', async ({ page }) => {
   await expect(highlighted(page)).toHaveText('4')
 })
 
-test('counts the intro text', async ({ page }) => {
-  await expect(total(page)).not.toHaveText('0')
+test('an empty editor counts 0 words', async ({ page }) => {
+  await expect(total(page)).toHaveText('0')
+})
+
+test('counts words across line breaks', async ({ page }) => {
+  await clearEditor(page)
+  await page.keyboard.type('one two')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('three')
+  await expect(total(page)).toHaveText('3')
+})
+
+test.describe('word limit', () => {
+  const limit = page => page.locator('#wordTarget')
+  const message = page => page.locator('.target-message')
+
+  test('shows how far over and under the limit you are', async ({ page }) => {
+    await clearEditor(page)
+    await page.keyboard.type('one two three four five six')
+    await limit(page).fill('4')
+    await limit(page).press('Enter')
+    await expect(message(page)).toHaveText('2 over the limit')
+    await expect(message(page)).toHaveClass(/text-danger/)
+
+    await editor(page).click()
+    await page.keyboard.press('ControlOrMeta+End')
+    for (let i = 0; i < 14; i++) await page.keyboard.press('Backspace')
+    await expect(total(page)).toHaveText('3')
+    await expect(message(page)).toHaveText('1 under the limit')
+    await expect(message(page)).toHaveClass(/text-success/)
+  })
+
+  test('the limit is remembered and opens Word Count on reload', async ({ page }) => {
+    await limit(page).fill('500')
+    await limit(page).press('Enter')
+    await page.reload()
+    await expect(limit(page)).toBeVisible()
+    await expect(limit(page)).toHaveValue('500')
+    await expect(message(page)).toHaveText('500 under the limit')
+  })
+
+  test('clearing the limit hides the status', async ({ page }) => {
+    await limit(page).fill('10')
+    await limit(page).press('Enter')
+    await expect(message(page)).toBeVisible()
+    await limit(page).fill('')
+    await limit(page).press('Enter')
+    await expect(message(page)).toHaveCount(0)
+  })
 })

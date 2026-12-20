@@ -67,8 +67,8 @@ test.describe('keyword highlighting', () => {
     await expect(page.locator('.keyword-input__keyword', { hasText: 'good' })).toBeVisible()
   })
 
-  test('Try It highlights the example text', async ({ page }) => {
-    await page.reload()
+  test('Try It on an empty editor loads and highlights the example text', async ({ page }) => {
+    await clearEditor(page)
     await page.locator('.hightlight-btn').getByText('Try It').click()
     for (const word of ['very', 'pretty', 'definitely', 'important', 'a number of', 'I believe', 'nice']) {
       await expect(danger(page).filter({ hasText: new RegExp(`^${word}$`, 'i') }).first()).toBeVisible()
