@@ -153,6 +153,19 @@ export function findRepeated(text, window = REPEAT_WINDOW_WORDS) {
     .map(t => ({ start: t.start, end: t.end, kind: 'repeat' }))
 }
 
+// Everything after the first `limit` words, as one range. Words are counted
+// the same way as countWords, so the highlight starts exactly where the
+// count goes over.
+export function findOverLimit(text, limit) {
+  if (!(limit > 0)) return []
+  let n = 0
+  for (const m of text.matchAll(/\S+/g)) {
+    n++
+    if (n === limit + 1) return [{ start: m.index, end: text.trimEnd().length, kind: 'over' }]
+  }
+  return []
+}
+
 const CHECKS = {
   contractions: findContractions,
   lyWords: findLyWords,
@@ -162,10 +175,10 @@ const CHECKS = {
 }
 
 // Runs the enabled checks. Returns every range plus a count per check.
-export function analyze(text, { keywords = [], checks = {} } = {}) {
+export function analyze(text, { keywords = [], checks = {}, wordLimit = 0 } = {}) {
   const counts = {}
-  let ranges = findKeywords(text, keywords)
-  counts.keywords = ranges.length
+  let ranges = findKeywords(text, keywords).concat(findOverLimit(text, wordLimit))
+  counts.keywords = ranges.filter(r => r.kind === 'keyword').length
   for (const [name, find] of Object.entries(CHECKS)) {
     const found = find(text)
     counts[name] = found.length
@@ -182,7 +195,8 @@ const KIND_CLASSES = {
   ly: 'text-warning border-bottom border-warning',
   long: 'wc-long',
   passive: 'wc-passive',
-  repeat: 'wc-repeat'
+  repeat: 'wc-repeat',
+  over: 'wc-over'
 }
 
 function escapeHtml(text) {

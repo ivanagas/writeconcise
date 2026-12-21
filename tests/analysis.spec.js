@@ -2,7 +2,7 @@
 const { test, expect } = require('@playwright/test')
 const {
   looksLikeWriting, keywordEventProperties, countWords, findLongSentences, findPassive,
-  findRepeated, findKeywords, analyze, render, FILLER_WORDS
+  findRepeated, findKeywords, findOverLimit, analyze, render, FILLER_WORDS
 } = require('../src/components/analysis.js')
 
 const texts = (text, ranges) => ranges.map(r => text.slice(r.start, r.end))
@@ -115,5 +115,21 @@ test.describe('render', () => {
   test('keyword phrases win over the words inside them', () => {
     const text = 'I think I think.'
     expect(texts(text, findKeywords(text, ['i', 'i think']))).toEqual(['I think', 'I think'])
+  })
+})
+
+test.describe('words over the limit', () => {
+  test('covers everything after the limit, from the next word', () => {
+    const text = 'one two  three\nfour five.  '
+    expect(texts(text, findOverLimit(text, 3))).toEqual(['four five.'])
+  })
+  test('nothing when under, at, or without a limit', () => {
+    expect(findOverLimit('one two three', 3)).toEqual([])
+    expect(findOverLimit('one two three', 10)).toEqual([])
+    expect(findOverLimit('one two three', 0)).toEqual([])
+  })
+  test('does not count towards highlighted keywords', () => {
+    const { counts } = analyze('very good very bad', { keywords: ['very'], wordLimit: 1 })
+    expect(counts.keywords).toBe(2)
   })
 })

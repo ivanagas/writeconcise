@@ -66,6 +66,32 @@ test.describe('word limit', () => {
     await expect(message(page)).toHaveClass(/text-success/)
   })
 
+  test('words over the limit are shaded in the editor', async ({ page }) => {
+    const over = page.locator('#input-overlay span.wc-over')
+    await clearEditor(page)
+    await page.keyboard.type('one two three four five six')
+    await expect(over).toHaveCount(0)
+    await limit(page).fill('4')
+    await limit(page).press('Enter')
+    await expect(over).toHaveText(['five six'])
+
+    // Cutting back to the limit removes the shading
+    await editor(page).click()
+    await page.keyboard.press('ControlOrMeta+End')
+    for (let i = 0; i < 9; i++) await page.keyboard.press('Backspace')
+    await expect(total(page)).toHaveText('4')
+    await expect(over).toHaveCount(0)
+  })
+
+  test('the shading survives a reload', async ({ page }) => {
+    await limit(page).fill('2')
+    await limit(page).press('Enter')
+    await page.reload()
+    await clearEditor(page)
+    await page.keyboard.type('alpha beta gamma delta')
+    await expect(page.locator('#input-overlay span.wc-over')).toHaveText(['gamma delta'])
+  })
+
   test('the limit is remembered and opens Word Count on reload', async ({ page }) => {
     await limit(page).fill('500')
     await limit(page).press('Enter')

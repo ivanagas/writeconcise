@@ -45,6 +45,7 @@ import { countWords } from './analysis.js'
 
 export default {
   props: ['text', 'highlightedWordCount'],
+  emits: ['targetChange'],
   data () {
     return {
       open: false,
@@ -57,6 +58,7 @@ export default {
       this.target = stored
       // Someone working to a limit wants to see it straight away.
       this.open = true
+      this.$emit('targetChange', this.target)
     }
   },
   computed: {
@@ -74,6 +76,7 @@ export default {
     setTarget(value) {
       const parsed = parseInt(value, 10)
       this.target = parsed > 0 ? parsed : 0
+      this.$emit('targetChange', this.target)
       if (this.target) {
         window.localStorage.setItem('wordTarget', this.target)
       } else {

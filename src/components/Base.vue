@@ -39,6 +39,7 @@
         <word-count
           :text="editorText"
           :highlightedWordCount="highlightedWordCount"
+          @targetChange="setWordLimit"
         />
         <checks ref="checks" :counts="checkCounts" @checkContent="replaceContent" />
       </div>
@@ -71,6 +72,7 @@ export default {
       editorEmpty: true,
       highlightedWordCount: 0,
       checkCounts: {},
+      wordLimit: 0,
       showModal: false
     }
   },
@@ -134,6 +136,7 @@ export default {
       const checks = this.$refs.checks
       const { ranges, counts } = analyze(text, {
         keywords: this.$refs.highlight.keywordList,
+        wordLimit: this.wordLimit,
         checks: {
           contractions: checks.highlightContractions,
           lyWords: checks.highlightLyWords,
@@ -146,6 +149,11 @@ export default {
       document.getElementById('input-overlay').innerHTML = render(text, ranges)
       this.highlightedWordCount = counts.keywords
       this.checkCounts = counts
+    },
+    setWordLimit(limit) {
+      this.wordLimit = limit
+      // Children are created before Base mounts; only redraw once it has.
+      if (this.$refs.checks) this.replaceContent()
     },
     setEditorText(text) {
       const target = document.getElementById('good-input');
@@ -256,5 +264,9 @@ export default {
   .wc-repeat {
     color: #fd7e14;
     border-bottom: 2px dashed #fd7e14;
+  }
+  /* After .wc-long so words over the limit stay red inside a long sentence. */
+  .wc-over {
+    background-color: rgba(220, 53, 69, 0.18);
   }
 </style>
