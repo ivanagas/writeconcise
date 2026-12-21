@@ -17,10 +17,21 @@ async function openApp(page, { storage = {} } = {}) {
 const editor = page => page.locator('#good-input')
 const overlay = page => page.locator('#input-overlay')
 
+// The editor starts empty; clear it if a test (or Try It) filled it.
 async function clearEditor(page) {
-  await page.locator('#good-input .clear-text').click()
+  const clear = page.locator('.editor-actions .clear-text')
+  if (await clear.isVisible()) await clear.click()
   await expect(editor(page)).toHaveText('')
   await editor(page).click()
+}
+
+async function paste(locator, { text, html }) {
+  await locator.evaluate((el, { text, html }) => {
+    const data = new DataTransfer()
+    data.setData('text/plain', text)
+    if (html) data.setData('text/html', html)
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  }, { text, html })
 }
 
 // The editor text is transparent; what the user sees is the overlay.
@@ -46,4 +57,4 @@ async function openSection(page, title) {
   await page.locator('h4', { hasText: title }).click()
 }
 
-module.exports = { openApp, editor, overlay, clearEditor, expectInSync, addKeyword, openSection }
+module.exports = { openApp, editor, overlay, clearEditor, expectInSync, addKeyword, openSection, paste }

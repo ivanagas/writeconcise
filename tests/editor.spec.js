@@ -1,22 +1,27 @@
 const { test, expect } = require('@playwright/test')
-const { openApp, editor, overlay, clearEditor, expectInSync } = require('./helpers')
+const { openApp, editor, overlay, clearEditor, expectInSync, paste: pasteInto } = require('./helpers')
 
-async function paste(page, { text, html }) {
-  await editor(page).evaluate((el, { text, html }) => {
-    const data = new DataTransfer()
-    data.setData('text/plain', text)
-    if (html) data.setData('text/html', html)
-    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
-  }, { text, html })
-}
+const paste = (page, data) => pasteInto(editor(page), data)
 
 test.beforeEach(async ({ page }) => {
   await openApp(page)
 })
 
-test('shows the intro text in both editor and overlay', async ({ page }) => {
-  await expect(overlay(page)).toContainText('Write Concise is a tool to help you write better')
+test('starts with an empty editor and a placeholder', async ({ page }) => {
+  await expect(editor(page)).toHaveText('')
+  await expect(overlay(page)).toHaveText('')
+  const placeholder = await editor(page).evaluate(el => getComputedStyle(el, '::before').content)
+  expect(placeholder).toContain('Paste or write your text here')
+  await expect(page.getByText('Try an example')).toBeVisible()
+})
+
+test('Try an example loads the example and highlights it', async ({ page }) => {
+  await page.getByText('Try an example').click()
+  await expect(editor(page)).toContainText('It is a nice thing to write very concisely.')
+  await expect(overlay(page).locator('span.text-danger').first()).toBeVisible()
   await expectInSync(page)
+  await expect(page.getByText('Try an example')).toBeHidden()
+  await expect(page.locator('.editor-actions .clear-text')).toBeVisible()
 })
 
 test.describe('typing', () => {
@@ -58,7 +63,9 @@ test.describe('typing', () => {
   })
 
   test('clear text link empties the editor', async ({ page }) => {
-    await clearEditor(page)
+    await page.keyboard.type('Some words')
+    await page.locator('.editor-actions .clear-text').click()
+    await expect(editor(page)).toHaveText('')
     await expect(overlay(page)).toHaveText('')
   })
 })
@@ -69,6 +76,14 @@ test.describe('pasting', () => {
     await paste(page, { text: 'Pasted words go here.' })
     await expect(editor(page)).toHaveText('Pasted words go here.')
     await expectInSync(page)
+  })
+
+  test('pasted plain text that looks like HTML stays text', async ({ page }) => {
+    await clearEditor(page)
+    await paste(page, { text: 'a <img src=x onerror="window.__pwned=1"> <b>bold</b> claim' })
+    await expect(editor(page).locator('img, b')).toHaveCount(0)
+    await expect(overlay(page)).toHaveText('a <img src=x onerror="window.__pwned=1"> <b>bold</b> claim')
+    expect(await page.evaluate(() => window.__pwned)).toBeUndefined()
   })
 
   test('pasting rich text inserts only the plain text', async ({ page }) => {

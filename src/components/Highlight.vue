@@ -9,6 +9,7 @@
         <div class="row">
           <h5 class="hightlight-btn">
             <span class="text-info" @click="exampleWords">Try It</span>&nbsp;
+            <span class="text-info filler-preset" @click="addFillerWords">+ Filler words</span>&nbsp;
             <span 
               v-show="keywordList.length"
               class="text-danger" 
@@ -34,7 +35,24 @@
               @keydown.enter='addKeyword' 
               @keydown="$event.key === ',' && addKeyword($event)"
               @blur='addKeyword'
+              @paste='onPaste'
             />
+          </div>
+          <div v-if="moved" class="row mt-3">
+            <div class="alert alert-info alert-dismissible w-100 mb-2 me-4 moved-notice" role="alert">
+              Moved your text into the editor. Highlight is for words and phrases to find, like "very" or "I think".
+              <button type="button" class="btn-close" aria-label="Close" @click="moved = false"></button>
+            </div>
+          </div>
+          <div v-if="pendingText" class="row mt-3">
+            <div class="alert alert-warning w-100 mb-2 me-4 writing-prompt" role="alert">
+              That looks like your writing, not a word to highlight. Check it in the editor?
+              <div class="mt-2">
+                <button type="button" class="btn btn-sm btn-info me-2" @click="sendToEditor('replace')">Replace editor text</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary me-2" @click="sendToEditor('append')">Add to the end</button>
+                <button type="button" class="btn btn-sm btn-link" @click="pendingText = ''">Cancel</button>
+              </div>
+            </div>
           </div>
           <div v-if="warning" class="row mt-3">
             <div class="alert alert-danger alert-dismissible w-100 mb-2 me-4" role="alert">
@@ -59,14 +77,19 @@
 
 <script>
 import EventBus from './eventbus.js'
+import { looksLikeWriting, keywordEventProperties, FILLER_WORDS } from './analysis.js'
 
 export default {
+  props: ['editorEmpty'],
+  emits: ['keywordChange', 'tryIt', 'moveToEditor'],
   data () {
     return {
       open: true,
       keywordList: [],
       warning: '',
-      undoList: []
+      undoList: [],
+      pendingText: '',
+      moved: false
     }
   },
   created() {
@@ -85,6 +108,11 @@ export default {
     addKeyword (event) {
       event.preventDefault();
       const val = event.target.value.trim();
+      if (looksLikeWriting(val)) {
+        event.target.value = '';
+        this.handleWriting(val);
+        return;
+      }
       if (val.length > 0) {
         if (val.includes(", ")) {
           const cleanVals = val.split(', ');
@@ -100,9 +128,7 @@ export default {
         event.target.value = '';
         this.$emit('keywordChange');
         window.localStorage.setItem('keywordList', this.keywordList);
-        if (!window.location.href.includes('localhost:8080')) {
-          this.$posthog.capture('keyword added', { word: val.toLowerCase() })
-        }
+        this.track('keyword added', keywordEventProperties(val))
       }
     },
     addCleanKeyword(word) {
@@ -123,17 +149,50 @@ export default {
       this.$emit('keywordChange');
       window.localStorage.setItem('keywordList', this.keywordList);
     },
-    exampleWords() {
-      const exWords = ["just", "that", "already", "actual", "think", "pretty", "really", "great", "got", "around", "very", "thing", "much", "fortunate", "nice", "will", "being", "has", "been", "own", "more", "have", "a little", "in order", "a number of", "who are", "who is", "definitely", "important", "able", "look to", "in the future", "would", "could", "without any", "i believe", "it seems"];
-      for (let i=0; i < this.keywordList.length; i++) {
-        const dupIndex = exWords.indexOf(this.keywordList[i])
-        if (dupIndex > -1) {
-          exWords.splice(dupIndex, 1);
-        }
+    track(event, properties) {
+      if (!window.location.href.includes('localhost:8080')) {
+        this.$posthog.capture(event, properties)
       }
-      this.keywordList = this.keywordList.concat(exWords)
+    },
+    onPaste(event) {
+      const text = event.clipboardData.getData('text/plain');
+      if (looksLikeWriting(text)) {
+        event.preventDefault();
+        this.handleWriting(text.trim());
+      }
+    },
+    // Text that was really someone's writing: put it straight into an empty
+    // editor, otherwise ask before touching what's there.
+    handleWriting(text) {
+      this.warning = '';
+      if (this.editorEmpty) {
+        this.$emit('moveToEditor', { text, mode: 'replace' });
+        this.moved = true;
+        this.track('text moved to editor', { mode: 'auto', length: text.length });
+      } else {
+        this.pendingText = text;
+        this.moved = false;
+      }
+    },
+    sendToEditor(mode) {
+      this.$emit('moveToEditor', { text: this.pendingText, mode });
+      this.track('text moved to editor', { mode, length: this.pendingText.length });
+      this.pendingText = '';
+    },
+    addFillerWords() {
+      this.addWords(FILLER_WORDS);
+      this.track('filler words added', {});
+    },
+    addWords(words) {
+      const toAdd = words.filter(word => !this.keywordList.includes(word));
+      this.keywordList = this.keywordList.concat(toAdd);
       this.$emit('keywordChange');
       window.localStorage.setItem('keywordList', this.keywordList);
+    },
+    exampleWords() {
+      this.$emit('tryIt');
+      const exWords = ["just", "that", "already", "actual", "think", "pretty", "really", "great", "got", "around", "very", "thing", "much", "fortunate", "nice", "will", "being", "has", "been", "own", "more", "have", "a little", "in order", "a number of", "who are", "who is", "definitely", "important", "able", "look to", "in the future", "would", "could", "without any", "i believe", "it seems"];
+      this.addWords(exWords);
     },
     clearWarning() {
       this.warning = ''
