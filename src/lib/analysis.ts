@@ -206,6 +206,38 @@ export function analyze(text: string, { keywords = [], checks = {}, wordLimit = 
   return { ranges, counts }
 }
 
+function tally(text: string) {
+  const counts = new Map<string, number>()
+  for (const [word] of text.matchAll(/\S+/g)) counts.set(word, (counts.get(word) ?? 0) + 1)
+  return counts
+}
+
+// How many of a text's words are in none of the other texts. Moving words
+// around loses none of them.
+export function wordsLost(text: string, others: string[]): number {
+  const tallies = others.map(tally)
+  let lost = 0
+  for (const [word, count] of tally(text)) {
+    lost += Math.max(0, count - Math.max(0, ...tallies.map(counts => counts.get(word) ?? 0)))
+  }
+  return lost
+}
+
+// Splits an earlier version into pieces, marking the sentences that aren't in
+// the current text any more.
+export function compareSentences(earlier: string, current: string): { text: string; gone: boolean }[] {
+  const split = (text: string) => text.match(/[^.!?\n]+[.!?]*|[.!?\n]+/g) ?? []
+  const kept = new Set(split(current).map(sentence => sentence.trim()))
+  const pieces: { text: string; gone: boolean }[] = []
+  for (const text of split(earlier)) {
+    const gone = text.trim() !== '' && !kept.has(text.trim())
+    const last = pieces.at(-1)
+    if (last?.gone === gone) last.text += text
+    else pieces.push({ text, gone })
+  }
+  return pieces
+}
+
 function countUncommon(text: string) {
   const counts = new Map<string, number>()
   for (const [raw] of text.matchAll(/\S+/g)) {

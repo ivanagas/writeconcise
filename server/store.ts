@@ -1,10 +1,12 @@
 // Every query on people's saved work. Each takes the signed-in user's id and
 // filters by it: that is what keeps one person's writing from another.
-import { frequentWords } from '../src/lib/analysis.js'
-import type { ArticleSummary, Defaults, HighlightSet } from '../src/lib/api.js'
-import { pool } from './db.js'
+import { countWords, frequentWords } from '../src/lib/analysis.js'
+import type { ArticleSummary, Defaults, HighlightSet, VersionSummary } from '../src/lib/api.js'
+import { pool, transaction } from './db.js'
+import { keepVersion, keepVersionIfUseful, type SavedArticle } from './versions.js'
 
-const SUMMARY = 'id, title, revision, updated_at as "updatedAt"'
+const SUMMARY = 'id, title, revision, updated_at as "updatedAt", words, longest_words as "longestWords"'
+const SAVED = 'id, body, longest_words as "longestWords", created_at as "createdAt", updated_at as "updatedAt"'
 
 // Everything saved goes with the user row. The code requests are kept by email.
 export async function deleteUser(userId: string, email: string) {
@@ -13,44 +15,110 @@ export async function deleteUser(userId: string, email: string) {
 }
 
 export async function listArticles(userId: string): Promise<ArticleSummary[]> {
-  const { rows } = await pool.query(`select ${SUMMARY} from articles where user_id = $1 order by updated_at desc`, [userId])
+  const { rows } = await pool.query(`select ${SUMMARY} from articles where user_id = $1 and deleted_at is null order by updated_at desc`, [userId])
   return rows
 }
 
 export async function getArticle(userId: string, id: string): Promise<(ArticleSummary & { body: string }) | undefined> {
-  const { rows } = await pool.query(`select ${SUMMARY}, body from articles where user_id = $1 and id = $2`, [userId, id])
+  const { rows } = await pool.query(`select ${SUMMARY}, body from articles where user_id = $1 and id = $2 and deleted_at is null`, [userId, id])
   return rows[0]
 }
 
 // Saves on top of the given revision, or as a new article without one. Returns
 // undefined when the saved copy has moved on or is gone, and changes nothing.
 export async function saveArticle(userId: string, id: string, body: string, revision: number | null): Promise<ArticleSummary | undefined> {
-  const { rows } = revision === null
-    ? await pool.query(
-        `insert into articles (id, user_id, body) values ($1, $2, $3) on conflict (id) do nothing returning ${SUMMARY}`,
-        [id, userId, body],
-      )
-    : await pool.query(
-        `update articles set body = $3, revision = revision + 1, updated_at = now()
-         where id = $1 and user_id = $2 and revision = $4 returning ${SUMMARY}`,
-        [id, userId, body, revision],
-      )
-  if (rows[0]) return rows[0]
+  const saved = revision === null ? await insertArticle(userId, id, body) : await updateArticle(userId, id, body, revision)
+  if (saved) return saved
   // The same save sent again, because the first answer got lost.
   const { rows: same } = await pool.query(
-    `select ${SUMMARY} from articles where id = $1 and user_id = $2 and body = $3`,
+    `select ${SUMMARY} from articles where id = $1 and user_id = $2 and body = $3 and deleted_at is null`,
     [id, userId, body],
   )
   return same[0]
 }
 
-export async function deleteArticle(userId: string, id: string): Promise<{ body: string } | undefined> {
-  const { rows } = await pool.query('delete from articles where user_id = $1 and id = $2 returning body', [userId, id])
+async function insertArticle(userId: string, id: string, body: string): Promise<ArticleSummary | undefined> {
+  const { rows } = await pool.query(
+    `insert into articles (id, user_id, body, words, longest_words) values ($1, $2, $3, $4, $4)
+     on conflict (id) do nothing returning ${SUMMARY}`,
+    [id, userId, body, countWords(body)],
+  )
   return rows[0]
 }
 
+function updateArticle(userId: string, id: string, body: string, revision: number): Promise<ArticleSummary | undefined> {
+  return transaction(async client => {
+    const { rows: [article] } = await client.query<SavedArticle>(
+      `select ${SAVED} from articles where id = $1 and user_id = $2 and revision = $3 and deleted_at is null for update`,
+      [id, userId, revision],
+    )
+    if (!article) return undefined
+    await keepVersionIfUseful(client, article, body)
+    const { rows } = await client.query(
+      `update articles set body = $3, words = $4, longest_words = greatest(longest_words, $4),
+         revision = revision + 1, updated_at = now()
+       where id = $1 and user_id = $2 returning ${SUMMARY}`,
+      [id, userId, body, countWords(body)],
+    )
+    return rows[0]
+  })
+}
+
+export async function deleteArticle(userId: string, id: string): Promise<boolean> {
+  const { rowCount } = await pool.query(
+    'update articles set deleted_at = now() where user_id = $1 and id = $2 and deleted_at is null',
+    [userId, id],
+  )
+  return rowCount === 1
+}
+
+export async function undeleteArticle(userId: string, id: string): Promise<ArticleSummary | undefined> {
+  const { rows } = await pool.query(
+    `update articles set deleted_at = null where user_id = $1 and id = $2 returning ${SUMMARY}`,
+    [userId, id],
+  )
+  return rows[0]
+}
+
+// The one query that isn't about a single person: articles anyone deleted more
+// than a day ago go for good, along with their versions.
+export async function purgeDeleted() {
+  await pool.query("delete from articles where deleted_at < now() - interval '1 day'")
+}
+
+// Newest first.
+export async function listVersions(userId: string, articleId: string): Promise<VersionSummary[]> {
+  const { rows } = await pool.query(
+    `select v.id, v.words, v.written_at as "writtenAt" from article_versions v join articles a on a.id = v.article_id
+     where a.user_id = $1 and a.id = $2 and a.deleted_at is null order by v.written_at desc, v.kept_at desc`,
+    [userId, articleId],
+  )
+  return rows
+}
+
+export async function getVersion(userId: string, id: string): Promise<{ body: string } | undefined> {
+  const { rows } = await pool.query(
+    `select v.body from article_versions v join articles a on a.id = v.article_id
+     where a.user_id = $1 and v.id = $2 and a.deleted_at is null`,
+    [userId, id],
+  )
+  return rows[0]
+}
+
+// Keeps the article as it is now, whatever the usual rules say.
+export function keepCurrentVersion(userId: string, articleId: string): Promise<boolean> {
+  return transaction(async client => {
+    const { rows: [article] } = await client.query<SavedArticle>(
+      `select ${SAVED} from articles where user_id = $1 and id = $2 and deleted_at is null for update`,
+      [userId, articleId],
+    )
+    if (article) await keepVersion(client, article)
+    return Boolean(article)
+  })
+}
+
 export async function listFrequentWords(userId: string) {
-  const { rows } = await pool.query('select body from articles where user_id = $1 order by updated_at desc limit 100', [userId])
+  const { rows } = await pool.query('select body from articles where user_id = $1 and deleted_at is null order by updated_at desc limit 100', [userId])
   return frequentWords(rows.map(row => row.body))
 }
 

@@ -11,6 +11,16 @@ export interface ArticleSummary {
   title: string
   revision: number
   updatedAt: string
+  words: number
+  // The most words it has had.
+  longestWords: number
+}
+
+// An earlier version of an article.
+export interface VersionSummary {
+  id: string
+  words: number
+  writtenAt: string
 }
 
 export interface HighlightSet {
@@ -64,7 +74,11 @@ export const api = {
   article: (id: string) => request<ArticleSummary & { body: string }>('GET', `articles/${id}`),
   saveArticle: (id: string, body: string, revision: number | null) =>
     request<ArticleSummary>('PUT', `articles/${id}`, { body, revision }),
-  deleteArticle: (id: string) => request<{ body: string }>('DELETE', `articles/${id}`),
+  deleteArticle: (id: string) => request('DELETE', `articles/${id}`),
+  undeleteArticle: (id: string) => request<ArticleSummary>('POST', `articles/${id}/undelete`),
+  versions: (articleId: string) => request<VersionSummary[]>('GET', `articles/${articleId}/versions`),
+  version: (id: string) => request<{ body: string }>('GET', `versions/${id}`),
+  keepVersion: (articleId: string) => request('POST', `articles/${articleId}/versions`),
   saveSet: (name: string, words: string[]) => request<HighlightSet>('PUT', 'sets', { name, words }),
   deleteSet: (id: string) => request('DELETE', `sets/${id}`),
   saveDefaults: (defaults: Defaults) => request('PUT', 'defaults', defaults),
