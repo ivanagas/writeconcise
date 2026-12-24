@@ -15,7 +15,10 @@ async function openApp(page, { storage = {} } = {}) {
 }
 
 const editor = page => page.locator('#good-input')
-const overlay = page => page.locator('#input-overlay')
+// The element that shows the text and its highlights. The Vue version drew them in
+// a separate layer behind a transparent editor; without that layer it's the editor.
+const VISIBLE_TEXT = '#input-overlay, body:not(:has(#input-overlay)) #good-input'
+const overlay = page => page.locator(VISIBLE_TEXT)
 
 // The editor starts empty; clear it if a test (or Try It) filled it.
 async function clearEditor(page) {
@@ -34,8 +37,7 @@ async function paste(locator, { text, html }) {
   }, { text, html })
 }
 
-// The editor text is transparent; what the user sees is the overlay.
-// Both should hold the same text.
+// What the user sees and what they are editing should hold the same text.
 async function expectInSync(page) {
   await expect.poll(async () => {
     const [a, b] = await Promise.all([
