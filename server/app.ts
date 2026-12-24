@@ -38,6 +38,9 @@ async function route(request: Request): Promise<Response> {
       ])
       return Response.json({ user: { id: userId, email: session.user.email }, articles, sets, defaults })
     }
+    case 'DELETE account':
+      await store.deleteUser(userId, session.user.email)
+      return done()
     case 'GET words':
       return Response.json(await store.listFrequentWords(userId))
     case 'GET articles/id': {
