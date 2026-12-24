@@ -58,6 +58,13 @@ export class Account {
     this.clear()
   }
 
+  async delete() {
+    await api.deleteAccount()
+    // The server has already forgotten this sign-in. This only removes its cookie.
+    await api.signOut().catch(() => {})
+    this.clear()
+  }
+
   private clear() {
     localStorage.removeItem(SIGNED_IN_KEY)
     this.user = null

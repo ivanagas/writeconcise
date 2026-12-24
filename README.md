@@ -55,4 +55,4 @@ ANTHROPIC_BASE_URL=http://127.0.0.1:8098
 - `src/components/` is the page: the editor and the sidebar sections.
 - `server/` is the API. Every query on saved work is in `server/store.ts` and filters by the signed-in user. Its imports need the `.js` ending, because Vercel doesn't bundle them. `server/ai.ts` holds the AI's instructions and model, and `server/runs.ts` the limits.
 
-Events go to PostHog through `track()` in `src/lib/analytics.ts`, except on `localhost:8080`. Never send what people write; long keywords are only tracked as a length, and anything on the page that shows saved writing or an email address has the `ph-no-capture` class.
+Events go to PostHog through `track()` in `src/lib/analytics.ts`, except on `localhost:8080`. Never send what people write; long keywords are only tracked as a length, and anything on the page that shows people's words, titles or email address has the `ph-no-capture` class. Session replays show the editor's text as asterisks.
