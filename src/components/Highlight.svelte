@@ -128,7 +128,7 @@
     <div class="row">
       <!-- Keyed by index: "good, good" can add the same keyword twice. -->
       {#each keywords.list as keyword, index (index)}
-        <div class="keyword-input__keyword chip float-start me-2 mb-1 rounded">
+        <div class="keyword-input__keyword chip float-start me-2 mb-1 rounded ph-no-capture">
           <span {...pressable(() => keywords.remove(index))} aria-label="Remove {keyword}">x</span>
           {keyword}
         </div>

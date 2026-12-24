@@ -2,6 +2,7 @@
 // when TEST_DATABASE_URL is set. Every test uses its own new account.
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
+import pg from 'pg'
 import { test, expect } from '@playwright/test'
 import { strFromU8, unzipSync } from 'fflate'
 import { openApp, editor, addKeyword, openSection, openTracked, paste, REAL_BROWSER } from './helpers'
@@ -283,6 +284,60 @@ test.describe('downloading every article', () => {
   })
 })
 
+test('deleting an account removes everything in it, and nothing else', async ({ page, browser, baseURL }) => {
+  const other = await (await browser.newContext({ baseURL })).newPage()
+  await openApp(other)
+  await signIn(other)
+  await write(other, 'Not mine to delete')
+
+  await openApp(page)
+  await addKeyword(page, 'very')
+  const email = await signIn(page)
+  await write(page, 'Delete this')
+  await page.getByText('Save these words as a set').click()
+  await page.getByLabel('Set name').fill('Mine')
+  await page.keyboard.press('Enter')
+  await openSection(page, 'New Article Defaults')
+  await page.getByText('Use my current settings').click()
+  await expect(page.locator('#defaults li')).toHaveCount(3)
+  const { user } = await (await page.request.get('/api/library')).json()
+  const cookies = await page.context().cookies()
+  // Leaves a code waiting, which is kept under the email address.
+  await page.request.post('/api/auth/email-otp/send-verification-otp', { data: { email, type: 'sign-in' }, headers: { origin: baseURL } })
+
+  // Asked first, and Cancel means no.
+  await signedInAs(page).click()
+  await page.getByText('Delete account').click()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByText('Delete account').click()
+  await page.getByText('Delete everything').click()
+  await expect(page.getByRole('dialog')).toContainText('have been deleted')
+  await page.getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByText('Sign in', { exact: true })).toBeVisible()
+  await expect(editor(page)).toHaveText('')
+
+  const database = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL })
+  await database.connect()
+  for (const [table, column, value] of [
+    ['"user"', 'id', user.id], ['session', '"userId"', user.id], ['account', '"userId"', user.id],
+    ['articles', 'user_id', user.id], ['highlight_sets', 'user_id', user.id], ['defaults', 'user_id', user.id],
+    ['verification', 'identifier', `sign-in-otp-${email}`],
+  ]) {
+    const { rowCount } = await database.query(`select 1 from ${table} where ${column} = $1`, [value])
+    expect(rowCount, table).toBe(0)
+  }
+  await database.end()
+
+  // The old sign-in is worthless, and the same email starts afresh.
+  await page.context().addCookies(cookies)
+  expect((await page.request.get('/api/library')).status()).toBe(401)
+  await page.context().clearCookies()
+  await signIn(page, email)
+  await expect(rows(page)).toHaveCount(0)
+  await other.reload()
+  await expect(rows(other)).toHaveText([/Not mine to delete/])
+})
+
 test.describe('highlight sets', () => {
   test('save, reuse, replace, delete and undo', async ({ page }) => {
     await openApp(page)
@@ -401,8 +456,8 @@ test('one person cannot see, change or delete what another saved', async ({ brow
 test.describe('analytics', () => {
   test.use({ userAgent: REAL_BROWSER })
 
-  test('never include the email, titles, set names or frequent words', async ({ page, baseURL }) => {
-    const { events, named } = await openTracked(page, baseURL.replace('localhost', '127.0.0.1'))
+  test('and replays never include the email, writing, titles, set names or frequent words', async ({ page, baseURL }) => {
+    const { sent, named, replayed } = await openTracked(page, baseURL.replace('localhost', '127.0.0.1'))
     const email = await signIn(page)
     for (const text of ['Secrettitle one', 'Secrettitle secrettitle']) {
       if (text !== 'Secrettitle one') await page.getByText('New article', { exact: true }).click()
@@ -421,13 +476,14 @@ test.describe('analytics', () => {
     await openSection(page, 'Your Frequent Words')
     await page.locator('.frequent-word').click()
     await signedInAs(page).click()
+    await page.getByRole('button', { name: 'Close' }).click()
     await page.getByText('Sign out').click()
     await expect.poll(() => named('signed out').length, { timeout: 15000 }).toBe(1)
     for (const name of ['signed in', 'article opened', 'article exported', 'all articles exported', 'highlight set saved', 'frequent word added']) {
       expect(named(name), name).toHaveLength(1)
     }
-    const sent = JSON.stringify(events).toLowerCase()
-    for (const secret of [email, 'secrettitle', 'secretset']) expect(sent).not.toContain(secret)
+    await replayed("Uncommon words you've used")
+    for (const secret of [email, 'secrettitle', 'secretset']) expect(sent()).not.toContain(secret)
   })
 })
 

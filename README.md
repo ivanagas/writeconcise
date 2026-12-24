@@ -44,4 +44,4 @@ TEST_DATABASE_URL=postgres://localhost/writeconcise_test npm test
 - `src/components/` is the page: the editor and the sidebar sections.
 - `server/` is the API. Every query on saved work is in `server/store.ts` and filters by the signed-in user. Its imports need the `.js` ending, because Vercel doesn't bundle them.
 
-Events go to PostHog through `track()` in `src/lib/analytics.ts`, except on `localhost:8080`. Never send what people write; long keywords are only tracked as a length, and anything on the page that shows saved writing or an email address has the `ph-no-capture` class.
+Events go to PostHog through `track()` in `src/lib/analytics.ts`, except on `localhost:8080`. Never send what people write; long keywords are only tracked as a length, and anything on the page that shows people's words, titles or email address has the `ph-no-capture` class. Session replays show the editor's text as asterisks.

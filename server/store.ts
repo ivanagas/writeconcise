@@ -6,6 +6,12 @@ import { pool } from './db.js'
 
 const SUMMARY = 'id, title, revision, updated_at as "updatedAt"'
 
+// Everything saved goes with the user row. The code requests are kept by email.
+export async function deleteUser(userId: string, email: string) {
+  await pool.query('delete from "user" where id = $1', [userId])
+  await pool.query('delete from verification where identifier = $1', [`sign-in-otp-${email}`])
+}
+
 export async function listArticles(userId: string): Promise<ArticleSummary[]> {
   const { rows } = await pool.query(`select ${SUMMARY} from articles where user_id = $1 order by updated_at desc`, [userId])
   return rows

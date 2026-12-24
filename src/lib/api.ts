@@ -58,6 +58,7 @@ export const api = {
   sendCode: (email: string) => request('POST', 'auth/email-otp/send-verification-otp', { email, type: 'sign-in' }),
   signIn: (email: string, otp: string) => request('POST', 'auth/sign-in/email-otp', { email, otp }),
   signOut: () => request('POST', 'auth/sign-out', {}),
+  deleteAccount: () => request('DELETE', 'account'),
   library: () => request<Library>('GET', 'library'),
   frequentWords: () => request<FrequentWord[]>('GET', 'words'),
   article: (id: string) => request<ArticleSummary & { body: string }>('GET', `articles/${id}`),

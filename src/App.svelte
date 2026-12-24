@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import About from './components/About.svelte'
+  import AccountDialog from './components/AccountDialog.svelte'
   import ArticleList from './components/Articles.svelte'
   import Checks from './components/Checks.svelte'
   import DefaultSettings from './components/DefaultSettings.svelte'
@@ -31,6 +32,8 @@
   let wordLimit = $state(Math.max(0, parseInt(localStorage.getItem('wordTarget') ?? '', 10) || 0))
   let showAbout = $state(false)
   let showSignIn = $state(false)
+  // The email address the account dialog is open for.
+  let accountDialog = $state('')
   let restoring = $state(accountsEnabled)
 
   const empty = $derived(text.trim() === '')
@@ -80,6 +83,12 @@
       }
     }
     account.message = "Couldn't sign you out, because the server can't be reached. Try again soon."
+  }
+
+  async function deleteAccount() {
+    await account.delete()
+    articles.stop()
+    track('account deleted')
   }
 
   function setWordLimit(limit: number) {
@@ -142,7 +151,7 @@
     <h3>Write Concise</h3>
     <h5 class="text-info d-flex flex-wrap column-gap-3 align-items-baseline"><span class="text-link" {...pressable(() => (showAbout = true))}>About</span>
       {#if account.user}
-        <span class="text-secondary account-email ph-no-capture">{account.user.email}</span>
+        <span class="text-secondary text-link account-email ph-no-capture" title="Your account" {...pressable(() => (accountDialog = account.user!.email))}>{account.user.email}</span>
         <span class="text-link" {...pressable(signOut)}>Sign out</span>
       {:else if accountsEnabled && !restoring}
         <span class="text-link" {...pressable(() => (showSignIn = true))}>Sign in</span>
@@ -200,6 +209,10 @@
 
 {#if showAbout}
   <About onclose={() => (showAbout = false)} />
+{/if}
+
+{#if accountDialog}
+  <AccountDialog email={accountDialog} onclose={() => (accountDialog = '')} ondelete={deleteAccount} />
 {/if}
 
 {#if showSignIn}
