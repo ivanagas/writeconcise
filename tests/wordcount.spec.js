@@ -1,5 +1,5 @@
-const { test, expect } = require('@playwright/test')
-const { openApp, editor, overlay, clearEditor, addKeyword, openSection } = require('./helpers')
+import { test, expect } from '@playwright/test'
+import { openApp, editor, overlay, clearEditor, addKeyword, openSection } from './helpers'
 
 const total = page => page.locator('#word-count').getByText('Total:').locator('span')
 const highlighted = page => page.locator('#word-count').getByText('Highlighted:').locator('span')

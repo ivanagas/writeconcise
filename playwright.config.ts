@@ -1,6 +1,6 @@
-const { defineConfig, devices } = require('@playwright/test')
+import { defineConfig, devices } from '@playwright/test'
 
-module.exports = defineConfig({
+export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
   retries: 0,
@@ -15,7 +15,7 @@ module.exports = defineConfig({
     { name: 'mobile-safari', use: { ...devices['iPhone 14'] }, testMatch: /mobile/ },
   ],
   webServer: {
-    command: 'npx vue-cli-service serve --port 8080',
+    command: 'npm run dev',
     url: 'http://localhost:8080',
     reuseExistingServer: !process.env.CI,
     timeout: 120000,

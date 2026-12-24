@@ -1,7 +1,7 @@
 // Browser tests for the usage-driven features: catching writing pasted into
 // Highlight, the filler-words preset and the new More Checks.
-const { test, expect } = require('@playwright/test')
-const { openApp, editor, overlay, clearEditor, expectInSync, addKeyword, openSection, paste } = require('./helpers')
+import { test, expect } from '@playwright/test'
+import { openApp, editor, overlay, clearEditor, expectInSync, addKeyword, openSection, paste } from './helpers'
 
 const essay = 'My interest in biochemistry developed in sixth form. Reading about enzymes made me want to study it further.'
 const highlightInput = page => page.getByPlaceholder('Enter a word or phrase')

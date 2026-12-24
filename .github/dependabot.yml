@@ -9,12 +9,7 @@ updates:
       all-minor-patch:
         patterns: ["*"]
         update-types: ["minor", "patch"]
-    # The lint toolchain is pinned by Vue CLI 5 (Babel 7, eslintrc config).
-    # These majors can't install on their own and need a flat-config migration.
+    # typescript-eslint supports TypeScript up to 6.0 so far. Remove once it takes 7.
     ignore:
-      - dependency-name: "eslint"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "eslint-plugin-vue"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "@babel/eslint-parser"
-        update-types: ["version-update:semver-major"]
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]

@@ -1,8 +1,8 @@
 // Which events reach PostHog, and that people's writing doesn't. Requests are
 // decoded and dropped here, so nothing is sent.
-const { gunzipSync } = require('node:zlib')
-const { test, expect } = require('@playwright/test')
-const { editor, clearEditor, addKeyword, openSection, paste } = require('./helpers')
+import { gunzipSync } from 'node:zlib'
+import { test, expect } from '@playwright/test'
+import { editor, clearEditor, addKeyword, openSection, paste } from './helpers'
 
 function decode(request) {
   const body = request.postDataBuffer()

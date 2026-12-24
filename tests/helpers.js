@@ -1,4 +1,4 @@
-const { expect } = require('@playwright/test')
+import { expect } from '@playwright/test'
 
 // Block analytics so tests don't send events, and start each test fresh.
 async function openApp(page, { storage = {} } = {}) {
@@ -59,4 +59,4 @@ async function openSection(page, title) {
   await page.locator('h4', { hasText: title }).click()
 }
 
-module.exports = { openApp, editor, overlay, clearEditor, expectInSync, addKeyword, openSection, paste }
+export { openApp, editor, overlay, clearEditor, expectInSync, addKeyword, openSection, paste }

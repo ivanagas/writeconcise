@@ -1,7 +1,7 @@
 // The rest of the main flows: first load, returning visitors, undo, copy,
 // leaving the page, the About dialog and keyword entry details.
-const { test, expect } = require('@playwright/test')
-const { openApp, editor, overlay, clearEditor, addKeyword, openSection, paste } = require('./helpers')
+import { test, expect } from '@playwright/test'
+import { openApp, editor, overlay, clearEditor, addKeyword, openSection, expectInSync, paste } from './helpers'
 
 const keywordInput = page => page.getByPlaceholder('Enter a word or phrase')
 const chips = page => page.locator('.keyword-input__keyword')
@@ -21,12 +21,18 @@ test.describe('editor', () => {
   })
 
   test('typed and pasted blank lines are kept', async ({ page }) => {
+    // Lines as drawn: innerText reports blank lines differently per markup.
+    const lines = () => overlay(page).evaluate(el => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      return Math.round(range.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight))
+    })
     await clearEditor(page)
     await page.keyboard.type('One\n\nTwo\nThree')
-    await expect.poll(() => visibleText(page)).toBe('One\n\nTwo\nThree')
+    await expect.poll(lines).toBe(4)
     await page.keyboard.press('ControlOrMeta+A')
-    await paste(editor(page), { text: 'Four\n\nFive\nSix' })
-    await expect.poll(() => visibleText(page)).toBe('Four\n\nFive\nSix')
+    await paste(editor(page), { text: 'Four\n\n\nFive\nSix' })
+    await expect.poll(lines).toBe(5)
   })
 
   test('repeated spaces are kept', async ({ page }) => {
@@ -73,6 +79,14 @@ test.describe('editor', () => {
     await page.keyboard.press('ControlOrMeta+A')
     await page.keyboard.press('ControlOrMeta+C')
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('A very\n\nshort note')
+  })
+
+  test('highlights land on the right words across blank lines', async ({ page }) => {
+    await addKeyword(page, 'very')
+    await editor(page).click()
+    await page.keyboard.type('very\n\n\nnot verygood but very\nend very')
+    await expect(danger(page)).toHaveText(['very', 'very', 'very'])
+    await expectInSync(page)
   })
 
   test('cut removes the text', async ({ page }) => {
