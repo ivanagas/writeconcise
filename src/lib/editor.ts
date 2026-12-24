@@ -8,6 +8,8 @@ import { Fragment, Schema, Slice, type Node } from 'prosemirror-model'
 import { EditorState, Plugin, PluginKey, Selection, type Transaction } from 'prosemirror-state'
 import { Decoration, DecorationSet, EditorView } from 'prosemirror-view'
 import type { Segment } from './analysis'
+import type { TextSuggestion } from './api'
+import { accept, current, place, reject, suggestions, type Review } from './suggestions'
 
 const schema = new Schema({
   nodes: {
@@ -78,14 +80,19 @@ interface Options {
   className: string
   placeholder: string
   onchange: (text: string) => void
+  // Called when the suggestions change or move.
+  onreview: (review: Review) => void
 }
 
 export class TextEditor {
   private view: EditorView
   private onchange: (text: string) => void
+  private onreview: (review: Review) => void
+  private undoable: { doc: Node; review: Review } | null = null
 
-  constructor(parent: HTMLElement, { id, className, placeholder, onchange }: Options) {
+  constructor(parent: HTMLElement, { id, className, placeholder, onchange, onreview }: Options) {
     this.onchange = onchange
+    this.onreview = onreview
     this.view = new EditorView({ mount: parent }, {
       state: EditorState.create({
         doc: schema.node('doc', null, toLines('')),
@@ -94,6 +101,7 @@ export class TextEditor {
           keymap({ 'Mod-z': undo, 'Mod-Shift-z': redo, 'Mod-y': redo, 'Shift-Enter': splitBlock }),
           keymap(baseKeymap),
           highlights,
+          suggestions,
         ],
       }),
       attributes: state => ({
@@ -107,7 +115,10 @@ export class TextEditor {
         ...(isEmpty(state.doc) && { 'data-empty': '' }),
       }),
       dispatchTransaction: tr => {
+        const before = suggestions.getState(this.view.state)
         this.view.updateState(this.view.state.apply(tr))
+        const review = suggestions.getState(this.view.state)!
+        if (review !== before) onreview(review)
         if (tr.docChanged) onchange(toText(tr.doc))
       },
       clipboardTextSerializer: slice => toText(slice.content),
@@ -154,7 +165,48 @@ export class TextEditor {
     const { plugins } = this.view.state
     const doc = schema.node('doc', null, toLines(text))
     this.view.updateState(EditorState.create({ doc, plugins, selection: Selection.atEnd(doc) }))
+    this.onreview(suggestions.getState(this.view.state)!)
     this.onchange(toText(doc))
+  }
+
+  // Shows suggestions for a text that may have changed since. Returns how many still fit.
+  suggest(found: TextSuggestion[]) {
+    const { state } = this.view
+    const review = place(toText(state.doc), found)
+    this.view.dispatch(state.tr.setMeta(suggestions, review))
+    return review.list.length
+  }
+
+  acceptSuggestion() {
+    const { state } = this.view
+    this.view.dispatch(closeHistory(accept(state)))
+    this.undoable = { doc: this.view.state.doc, review: suggestions.getState(state)! }
+  }
+
+  rejectSuggestion() {
+    this.view.dispatch(reject(this.view.state))
+  }
+
+  // Takes back the last accepted suggestion and offers it again. False if the
+  // text has changed since.
+  undoSuggestion() {
+    const last = this.undoable
+    if (last?.doc !== this.view.state.doc) return false
+    undo(this.view.state, this.view.dispatch)
+    this.undoable = null
+    // The ones rejected since then come back too.
+    this.view.dispatch(this.view.state.tr.setMeta(suggestions, last.review))
+    return true
+  }
+
+  clearSuggestions() {
+    this.view.dispatch(this.view.state.tr.setMeta(suggestions, { list: [], current: 0 }))
+  }
+
+  // Where the current suggestion's sentence ends on the screen.
+  get suggestionBottom() {
+    const suggestion = current(suggestions.getState(this.view.state)!)
+    return suggestion ? this.view.coordsAtPos(suggestion.to, -1).bottom : null
   }
 
   highlight(segments: Segment[]) {

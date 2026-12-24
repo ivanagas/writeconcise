@@ -31,8 +31,14 @@ export default defineConfig({
         BETTER_AUTH_SECRET: 'only-for-tests-7f3c9a1e5b8d2046c2d8e0b4',
         RESEND_API_KEY: 'test',
         RESEND_URL: 'http://127.0.0.1:8099/emails',
+        ANTHROPIC_API_KEY: 'test',
+        ANTHROPIC_BASE_URL: 'http://127.0.0.1:8098',
+        AI_DAILY_LIMIT: '100000',
       },
     },
-    ...(database ? [{ command: 'node tests/mailbox.js', url: 'http://127.0.0.1:8099' }] : []),
+    ...(database ? [
+      { command: 'node tests/mailbox.js', url: 'http://127.0.0.1:8099' },
+      { command: 'node tests/ai.js', url: 'http://127.0.0.1:8098' },
+    ] : []),
   ],
 })

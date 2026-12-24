@@ -16,6 +16,7 @@
     "test": "playwright test"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "better-auth": "^1.7.32",
     "bootstrap": "^5.3.9",
     "pg": "^8.23.1",

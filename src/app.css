@@ -54,3 +54,12 @@ a:hover {
 .wc-over {
   background-color: rgba(220, 53, 69, 0.18);
 }
+
+/* A sentence with a suggested cut, and the one being looked at. */
+.wc-cut {
+  border-bottom: 2px dotted var(--bs-info);
+  cursor: pointer;
+}
+.wc-cut-current {
+  background-color: rgba(23, 162, 184, 0.18);
+}
