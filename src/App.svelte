@@ -9,6 +9,7 @@
   import FrequentWords from './components/FrequentWords.svelte'
   import Highlight from './components/Highlight.svelte'
   import HighlightSets from './components/HighlightSets.svelte'
+  import Shorten from './components/Shorten.svelte'
   import SignIn from './components/SignIn.svelte'
   import UncommonWords from './components/UncommonWords.svelte'
   import WordCount from './components/WordCount.svelte'
@@ -178,6 +179,9 @@
     <div class="col-md-4 col-lg-3 ps-5 pt-4 pe-5 ps-md-0 pt-md-0">
       {#if account.user}
         <ArticleList {articles} />
+      {/if}
+      {#if !restoring}
+        <Shorten {account} {text} onsuggestions={found => editor.suggest(found)} onsignin={() => (showSignIn = true)} />
       {/if}
       <Highlight {keywords} editorEmpty={empty} onTryIt={tryExample} onMoveToEditor={moveToEditor}>
         {#if account.user}

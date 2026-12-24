@@ -38,7 +38,8 @@ export default defineConfig(({ mode }) => {
   const accounts = Boolean(env.DATABASE_URL && env.BETTER_AUTH_SECRET && (env.RESEND_API_KEY || !env.VERCEL))
   return {
     plugins: [svelte(), devApi()],
-    define: { __ACCOUNTS__: accounts },
+    // AI suggestions need an account, and a key that pays for them.
+    define: { __ACCOUNTS__: accounts, __AI__: Boolean(accounts && env.ANTHROPIC_API_KEY) },
     // analytics.ts treats localhost:8080 as development. The tests also open the app
     // by IP address, and "localhost" alone can end up on IPv6 only.
     server: { host: '127.0.0.1', port: 8080, strictPort: true },

@@ -1,8 +1,11 @@
 // The whole API: a Request in, a Response out. Vercel runs it through
 // api/index.ts, and vite.config.ts serves it in development.
 import { z } from 'zod'
+import { MAX_AI_TEXT } from '../src/lib/api.js'
+import { aiEnabled, suggestCuts } from './ai.js'
 import { auth } from './auth.js'
 import { reportingFailedEmail } from './email.js'
+import { finishRun, reserveRun, runsLeft } from './runs.js'
 import * as store from './store.js'
 
 const words = z.array(z.string().min(1).max(500)).max(2000)
@@ -13,12 +16,30 @@ const defaultsInput = z.object({
   checks: z.array(z.enum(['longSentences', 'passive', 'repeated', 'lyWords', 'contractions'])).max(5),
   wordLimit: z.number().int().positive().max(10_000_000).nullable(),
 })
+const suggestionsInput = z.object({ text: z.string().max(MAX_AI_TEXT).refine(text => text.trim()) })
 
-const fail = (status: number, error: string) => Response.json({ error }, { status })
+const fail = (status: number, error: string, code?: string) => Response.json({ error, code }, { status })
 const done = () => Response.json({})
 
 // Postgres text can't hold a null character, and some PDFs paste them.
 const withoutNulls = (_: string, value: unknown) => (typeof value === 'string' ? value.replaceAll('\0', '') : value)
+
+async function suggestions(userId: string, text: string) {
+  const run = await reserveRun(userId)
+  if (run === 'LIMIT_REACHED') return fail(403, 'No free tries left', run)
+  if (run === 'BUSY') return fail(503, 'Too many requests today', run)
+  try {
+    const { suggestions, usage } = await suggestCuts(text)
+    await finishRun(run.id, { counted: suggestions.length > 0, usage })
+    return Response.json({ suggestions, left: await runsLeft(userId) })
+  } catch (error) {
+    // Never the message: it can quote the person's text.
+    const { name, status } = error as { name?: string; status?: number }
+    console.error('AI suggestions failed:', name, status ?? '')
+    await finishRun(run.id, { counted: false })
+    return fail(502, 'No suggestions came back', 'AI_FAILED')
+  }
+}
 
 async function route(request: Request): Promise<Response> {
   const [, , resource, id] = new URL(request.url).pathname.split('/')
@@ -33,10 +54,11 @@ async function route(request: Request): Promise<Response> {
 
   switch (`${request.method} ${resource}${id ? '/id' : ''}`) {
     case 'GET library': {
-      const [articles, sets, defaults] = await Promise.all([
+      const [articles, sets, defaults, suggestionsLeft] = await Promise.all([
         store.listArticles(userId), store.listSets(userId), store.getDefaults(userId),
+        aiEnabled() ? runsLeft(userId) : 0,
       ])
-      return Response.json({ user: { id: userId, email: session.user.email }, articles, sets, defaults })
+      return Response.json({ user: { id: userId, email: session.user.email }, articles, sets, defaults, suggestionsLeft })
     }
     case 'DELETE account':
       await store.deleteUser(userId, session.user.email)
@@ -66,6 +88,9 @@ async function route(request: Request): Promise<Response> {
     case 'PUT defaults':
       await store.saveDefaults(userId, await input(defaultsInput))
       return done()
+    case 'POST suggestions':
+      if (!aiEnabled()) break
+      return suggestions(userId, (await input(suggestionsInput)).text)
     case 'DELETE defaults':
       await store.deleteDefaults(userId)
       return done()

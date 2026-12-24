@@ -8,10 +8,14 @@ const RETRY_DELAY = 10_000
 // False until the deployment has a database and a way to send email: see vite.config.ts.
 export const accountsEnabled = __ACCOUNTS__
 
+// False until the deployment also has a key for the AI.
+export const aiEnabled = __AI__
+
 export class Account {
   user = $state.raw<User | null>(null)
   sets = $state.raw<HighlightSet[]>([])
   defaults = $state.raw<Defaults | null>(null)
+  suggestionsLeft = $state(0)
   message = $state('')
 
   // Someone who signed in on an earlier visit. Null if they no longer are.
@@ -39,6 +43,7 @@ export class Account {
     this.message = ''
     this.sets = library.sets
     this.defaults = library.defaults
+    this.suggestionsLeft = library.suggestionsLeft
     this.user = library.user
     return library
   }

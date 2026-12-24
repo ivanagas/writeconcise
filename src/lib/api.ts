@@ -25,11 +25,22 @@ export interface Defaults {
   wordLimit: number | null
 }
 
+// The longest text to send for AI suggestions, in characters. About 5,000 words.
+export const MAX_AI_TEXT = 30_000
+
+// A shorter version of the sentence at start. Empty to cut it altogether.
+export interface TextSuggestion {
+  start: number
+  original: string
+  replacement: string
+}
+
 export interface Library {
   user: User
   articles: ArticleSummary[]
   sets: HighlightSet[]
   defaults: Defaults | null
+  suggestionsLeft: number
 }
 
 // status is 0 when the server couldn't be reached.
@@ -68,5 +79,6 @@ export const api = {
   saveSet: (name: string, words: string[]) => request<HighlightSet>('PUT', 'sets', { name, words }),
   deleteSet: (id: string) => request('DELETE', `sets/${id}`),
   saveDefaults: (defaults: Defaults) => request('PUT', 'defaults', defaults),
+  suggestCuts: (text: string) => request<{ suggestions: TextSuggestion[]; left: number }>('POST', 'suggestions', { text }),
   deleteDefaults: () => request('DELETE', 'defaults'),
 }
