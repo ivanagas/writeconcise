@@ -7,6 +7,7 @@ const accountTests = /accounts/
 
 export default defineConfig({
   testDir: './tests',
+  globalSetup: './tests/build-extension.js',
   fullyParallel: true,
   retries: 0,
   reporter: 'list',

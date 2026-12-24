@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:extension": "vite build --config extension/vite.config.ts",
     "migrate": "node scripts/migrate.mjs",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
@@ -32,6 +33,7 @@
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.1",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@types/chrome": "^0.3.10",
     "@types/node": "^22.20.8",
     "@types/pg": "^8.23.1",
     "eslint": "^10.17.0",

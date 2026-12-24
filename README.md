@@ -13,6 +13,7 @@ npm run build    # production build in dist/
 npm test         # browser and unit tests (first run: npx playwright install chromium webkit)
 npm run lint
 npm run check    # types
+npm run build:extension  # the Chrome extension, in dist-extension/
 npm run migrate  # bring the database in DATABASE_URL up to date
 ```
 
@@ -33,6 +34,20 @@ The account tests need a Postgres database they can fill with test data. Without
 ```
 TEST_DATABASE_URL=postgres://localhost/writeconcise_test npm test
 ```
+
+## Chrome extension
+
+`extension/` is a side panel with the same checks, settings and sign-in as the site. It uses the site's own components and `src/lib/analysis.ts`, so a rule changed there changes in both.
+
+To try it, run `npm run build:extension`, open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and pick `dist-extension`. Then open a Google Doc, or click into a text box on any page, and click the Write Concise icon.
+
+- **Google Docs** draws documents on a canvas, so its text can't be highlighted in place. The panel downloads the document as plain text, as File > Download does, and shows it with highlights. Google keeps the way to find text on the canvas for extensions it has approved.
+- **Rich text boxes** on other pages are highlighted in place. **Plain ones** (`<textarea>`) are shown in the panel. `<input>` fields are never read.
+- **Access**: Google Docs and writeconcise.com. Any other page can only be read after a click on the icon there.
+- **Privacy**: text is checked in the browser and never sent anywhere. The extension has no PostHog.
+- **Sign-in** uses the site's cookie, so signing in or out counts for both. The server trusts the extension's id in `server/auth.ts`. The Chrome Web Store may assign a different id; if so, change it there and the key in `extension/manifest.ts`.
+
+Set `EXTENSION_SITE=http://localhost:8080` when building to use a local server.
 
 ## How it fits together
 

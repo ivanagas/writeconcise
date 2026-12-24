@@ -5,11 +5,16 @@
   import Modal from './Modal.svelte'
 
   interface Props {
+    saves?: string
     onclose: () => void
     onsignedin: () => Promise<void>
   }
 
-  let { onclose, onsignedin }: Props = $props()
+  let {
+    saves = "saves your articles, highlight sets and defaults to your account, so they're here when you come back",
+    onclose,
+    onsignedin,
+  }: Props = $props()
 
   let email = $state('')
   let code = $state('')
@@ -87,7 +92,7 @@
       />
     {:else}
       <p>
-        Signing in saves your articles, highlight sets and defaults to your account, so they're here when you come back.
+        Signing in {saves}.
         No password: we email you a code. New here? This also creates your account.
       </p>
       <label class="form-label" for="signInEmail">Email</label>
