@@ -1,4 +1,6 @@
 import { gunzipSync } from 'node:zlib'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { expect } from '@playwright/test'
 
 // Block analytics so tests don't send events, and start each test fresh.
@@ -81,6 +83,14 @@ function decode(request) {
   }
 }
 
+// Replays gzip parts of themselves into strings inside the JSON.
+function unpack(value) {
+  if (typeof value === 'string' && value.startsWith('\x1f\x8b')) return JSON.parse(gunzipSync(Buffer.from(value, 'latin1')))
+  if (Array.isArray(value)) return value.map(unpack)
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, unpack(v)]))
+  return value
+}
+
 async function openTracked(page, url) {
   const events = []
   await page.addInitScript(() => {
@@ -88,14 +98,21 @@ async function openTracked(page, url) {
     // Playwright's default headless browser names itself HeadlessChrome here.
     Object.defineProperty(Navigator.prototype, 'userAgentData', { get: () => undefined })
   })
+  // Turn replays on, with the recorder that belongs to the installed posthog-js.
   await page.route(/posthog\.com/, route => {
+    const recorder = route.request().url().match(/static\/.*?([\w-]*recorder[\w-]*\.js)/)?.[1]
+    if (recorder) return route.fulfill({ contentType: 'text/javascript', body: readFileSync(createRequire(import.meta.url).resolve(`posthog-js/dist/${recorder}`), 'utf8') })
     for (const e of decode(route.request())) if (e.event) events.push(e)
-    return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' })
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sessionRecording: { endpoint: '/s/' } }) })
   })
   await page.goto(url)
   await expect(editor(page)).toBeVisible()
   const named = name => events.filter(e => e.event === name).map(e => e.properties)
-  return { events, named }
+  // Everything sent, replays included, as lowercase text.
+  const sent = except => JSON.stringify(unpack(events.filter(e => e.event !== except))).toLowerCase()
+  // Waits for the replay to have caught up with something only just shown.
+  const replayed = text => expect.poll(() => sent(), { timeout: 15000 }).toContain(text.toLowerCase())
+  return { events, named, sent, replayed }
 }
 
 export { openApp, editor, overlay, clearEditor, expectInSync, addKeyword, openSection, paste, openTracked, REAL_BROWSER }

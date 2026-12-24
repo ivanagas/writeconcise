@@ -23,7 +23,7 @@
 <Section id="uncommon" title="Uncommon Words" open>
   <div class="row pb-3">
     {#each words as [word, count] (word)}
-      <div class="uncommon-word chip float-start me-2 mb-1 rounded" {...pressable(() => highlight(word))}>
+      <div class="uncommon-word chip float-start me-2 mb-1 rounded ph-no-capture" {...pressable(() => highlight(word))}>
         + {word} ({count})
       </div>
     {/each}
