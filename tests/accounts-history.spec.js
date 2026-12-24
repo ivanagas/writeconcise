@@ -239,9 +239,18 @@ test('versions are private, and go when the article or the account does', async 
   await write(page, 'Short')
   const kept = () => sql('select from article_versions v join articles a on a.id = v.article_id join "user" u on u.id = a.user_id where u.email = $1', [email])
   expect(await kept()).toHaveLength(1)
-  const { articles: [second] } = await library(page)
+  // An account takes everything with it straight away, deleted articles included.
+  const { articles: [open] } = await library(page)
+  const deleted = crypto.randomUUID()
+  for (const [body, revision] of [[passage('more', 30), null], ['Short', 1]]) {
+    expect((await page.request.put(`/api/articles/${deleted}`, { data: { body, revision } })).status()).toBe(200)
+  }
+  expect((await page.request.delete(`/api/articles/${deleted}`)).status()).toBe(200)
+  expect(await kept()).toHaveLength(2)
   expect((await page.request.delete('/api/account')).status()).toBe(200)
-  expect(await sql('select from article_versions where article_id = $1', [second.id])).toHaveLength(0)
+  const ids = [[open.id, deleted]]
+  expect(await sql('select from articles where id = any($1)', ids)).toHaveLength(0)
+  expect(await sql('select from article_versions where article_id = any($1)', ids)).toHaveLength(0)
   await context.close()
 })
 
