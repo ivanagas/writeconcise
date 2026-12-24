@@ -46,8 +46,12 @@ export class Keywords {
     this.save(this.list.filter((_, i) => i !== index))
   }
 
-  private addAll(words: string[]) {
+  addAll(words: string[]) {
     this.save([...this.list, ...words.filter(word => !this.has(word))])
+  }
+
+  replaceAll(words: string[]) {
+    this.save(words)
   }
 
   addFiller() {

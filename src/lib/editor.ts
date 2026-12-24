@@ -82,8 +82,10 @@ interface Options {
 
 export class TextEditor {
   private view: EditorView
+  private onchange: (text: string) => void
 
   constructor(parent: HTMLElement, { id, className, placeholder, onchange }: Options) {
+    this.onchange = onchange
     this.view = new EditorView({ mount: parent }, {
       state: EditorState.create({
         doc: schema.node('doc', null, toLines('')),
@@ -145,6 +147,14 @@ export class TextEditor {
     const { tr } = this.view.state
     tr.replaceWith(0, tr.doc.content.size, toLines(text))
     this.view.dispatch(closeHistory(tr.setSelection(Selection.atEnd(tr.doc))))
+  }
+
+  // Starts over with other text and an empty undo history.
+  load(text: string) {
+    const { plugins } = this.view.state
+    const doc = schema.node('doc', null, toLines(text))
+    this.view.updateState(EditorState.create({ doc, plugins, selection: Selection.atEnd(doc) }))
+    this.onchange(toText(doc))
   }
 
   highlight(segments: Segment[]) {

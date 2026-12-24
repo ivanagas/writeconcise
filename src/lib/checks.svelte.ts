@@ -16,6 +16,15 @@ export class CheckSettings {
     for (const { name, storageKey } of CHECKS) this.on[name] = localStorage.getItem(storageKey) === 'true'
   }
 
+  get names() {
+    return CHECKS.map(({ name }) => name).filter(name => this.on[name])
+  }
+
+  replaceAll(names: CheckName[]) {
+    for (const { name } of CHECKS) this.on[name] = names.includes(name)
+    this.save()
+  }
+
   save() {
     for (const { name, storageKey } of CHECKS) localStorage.setItem(storageKey, String(this.on[name]))
   }

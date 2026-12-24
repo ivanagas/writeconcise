@@ -2,7 +2,7 @@
 import { test, expect } from '@playwright/test'
 import {
   looksLikeWriting, keywordEventProperties, countWords, findLongSentences, findPassive,
-  findRepeated, findKeywords, findOverLimit, analyze, segments, uncommonWords, FILLER_WORDS
+  findRepeated, findKeywords, findOverLimit, analyze, segments, uncommonWords, frequentWords, FILLER_WORDS
 } from '../src/lib/analysis'
 
 const texts = (text, ranges) => ranges.map(r => text.slice(r.start, r.end))
@@ -144,4 +144,16 @@ test.describe('words over the limit', () => {
     const { counts } = analyze('very good very bad', { keywords: ['very'], wordLimit: 1 })
     expect(counts.keywords).toBe(2)
   })
+})
+
+test('frequentWords needs three uses in two articles, and puts the most widespread first', () => {
+  const found = frequentWords([
+    'Leverage synergy. Synergy, synergy, synergy! Paradigm.',
+    'We leverage our synergy because paradigm.',
+    "Leverage the thing that is very very very good. Solo solo solo.",
+  ])
+  expect(found).toEqual([
+    { word: 'leverage', count: 3, articles: 3 },
+    { word: 'synergy', count: 5, articles: 2 },
+  ])
 })

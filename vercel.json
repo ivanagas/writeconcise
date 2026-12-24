@@ -1,4 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "vite"
+  "framework": "vite",
+  "buildCommand": "npm run migrate && npm run build",
+  "rewrites": [{ "source": "/api/(.*)", "destination": "/api" }]
 }
