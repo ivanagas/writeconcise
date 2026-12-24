@@ -40,6 +40,7 @@ TEST_DATABASE_URL=postgres://localhost/writeconcise_test npm test
 - `src/lib/editor.ts` is the editor. It holds plain text only and draws those ranges as highlights on the text itself.
 - `src/lib/keywords.svelte.ts` and `src/lib/checks.svelte.ts` hold what's remembered between visits, in `localStorage`.
 - `src/lib/account.svelte.ts` and `src/lib/articles.svelte.ts` hold what's saved to an account. Articles save as you write; if one changed somewhere else, both versions are kept.
+- `src/lib/export.ts` downloads articles as Markdown files, exactly as they were typed.
 - `src/components/` is the page: the editor and the sidebar sections.
 - `server/` is the API. Every query on saved work is in `server/store.ts` and filters by the signed-in user. Its imports need the `.js` ending, because Vercel doesn't bundle them.
 

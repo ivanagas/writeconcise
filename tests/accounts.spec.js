@@ -1,8 +1,10 @@
 // Signing in, and what is saved to an account. Runs against a real database
 // when TEST_DATABASE_URL is set. Every test uses its own new account.
 import { randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import { test, expect } from '@playwright/test'
-import { openApp, editor, addKeyword, openSection, openTracked, REAL_BROWSER } from './helpers'
+import { strFromU8, unzipSync } from 'fflate'
+import { openApp, editor, addKeyword, openSection, openTracked, paste, REAL_BROWSER } from './helpers'
 
 const newEmail = () => `test-${randomUUID()}@example.com`
 const chips = page => page.locator('.keyword-input__keyword')
@@ -229,6 +231,58 @@ test.describe('articles', () => {
   })
 })
 
+test.describe('downloading every article', () => {
+  const downloadAll = page => page.locator('.export-all')
+
+  async function unzipped(page) {
+    const [download] = await Promise.all([page.waitForEvent('download'), downloadAll(page).click()])
+    expect(download.suggestedFilename()).toBe('Write Concise articles.zip')
+    const files = unzipSync(new Uint8Array(await readFile(await download.path())))
+    return Object.fromEntries(Object.entries(files).map(([name, data]) => [name, strFromU8(data)]))
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await openApp(page)
+    await signIn(page)
+  })
+
+  test('gives one file each, with the latest typing and work from other tabs', async ({ page }) => {
+    await expect(downloadAll(page)).toHaveCount(0)
+    await write(page, '# Café notes\n\n* one\n* **two**')
+    const other = await secondTab(page)
+    await write(other, 'café notes')
+    await page.getByText('New article', { exact: true }).click()
+    await editor(page).click()
+    await page.keyboard.type('Typed a moment ago')
+    expect(await unzipped(page)).toEqual({
+      'Typed a moment ago.md': 'Typed a moment ago',
+      'café notes.md': 'café notes',
+      'Café notes (2).md': '# Café notes\n\n* one\n* **two**',
+    })
+  })
+
+  test('includes text that is too long to save', async ({ page }) => {
+    await write(page, 'Saved')
+    await page.getByText('New article', { exact: true }).click()
+    const long = 'x'.repeat(500_001)
+    await paste(editor(page), { text: long })
+    await expect(status(page)).toHaveText('Too long to save', { timeout: 15000 })
+    const files = await unzipped(page)
+    expect(Object.keys(files)).toHaveLength(2)
+    expect(files[`${'x'.repeat(60)}.md`] === long).toBe(true)
+  })
+
+  test('says so when an article cannot be loaded, rather than leaving it out', async ({ page }) => {
+    await write(page, 'Only one')
+    await page.route('**/api/articles/*', route => route.abort())
+    await downloadAll(page).click()
+    await expect(page.locator('#articles').getByRole('alert')).toContainText("Couldn't download")
+    await page.unroute('**/api/articles/*')
+    expect(await unzipped(page)).toEqual({ 'Only one.md': 'Only one' })
+    await expect(page.locator('#articles').getByRole('alert')).toHaveCount(0)
+  })
+})
+
 test.describe('highlight sets', () => {
   test('save, reuse, replace, delete and undo', async ({ page }) => {
     await openApp(page)
@@ -356,6 +410,9 @@ test.describe('analytics', () => {
     }
     await rows(page).getByText('Secrettitle one').click()
     await expect(editor(page)).toHaveText('Secrettitle one')
+    for (const link of ['.export-article', '.export-all']) {
+      await Promise.all([page.waitForEvent('download'), page.locator(link).click()])
+    }
     await addKeyword(page, 'plain')
     await page.getByText('Save these words as a set').click()
     await page.getByLabel('Set name').fill('Secretset')
@@ -366,7 +423,7 @@ test.describe('analytics', () => {
     await signedInAs(page).click()
     await page.getByText('Sign out').click()
     await expect.poll(() => named('signed out').length, { timeout: 15000 }).toBe(1)
-    for (const name of ['signed in', 'article opened', 'highlight set saved', 'frequent word added']) {
+    for (const name of ['signed in', 'article opened', 'article exported', 'all articles exported', 'highlight set saved', 'frequent word added']) {
       expect(named(name), name).toHaveLength(1)
     }
     const sent = JSON.stringify(events).toLowerCase()
