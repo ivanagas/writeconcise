@@ -1,9 +1,9 @@
 // Unit tests for the pure text analysis. No browser needed.
-const { test, expect } = require('@playwright/test')
-const {
+import { test, expect } from '@playwright/test'
+import {
   looksLikeWriting, keywordEventProperties, countWords, findLongSentences, findPassive,
-  findRepeated, findKeywords, findOverLimit, analyze, render, FILLER_WORDS
-} = require('../src/components/analysis.js')
+  findRepeated, findKeywords, findOverLimit, analyze, segments, uncommonWords, FILLER_WORDS
+} from '../src/lib/analysis'
 
 const texts = (text, ranges) => ranges.map(r => text.slice(r.start, r.end))
 
@@ -82,29 +82,41 @@ test('the filler preset catches the words people add by hand', () => {
   }
 })
 
-test.describe('render', () => {
-  test('escapes HTML in the text', () => {
-    expect(render('<b>&"', [])).toBe('&lt;b&gt;&amp;&quot;')
-  })
+test.describe('segments', () => {
+  const pieces = (text, ranges) => segments(ranges).map(s => [text.slice(s.start, s.end), s.className])
 
-  test('keywords never match the markup other checks add', () => {
-    // Old renderer bug: highlighting "class" or "span" matched inside the
-    // <span class="..."> tags inserted for -ly words.
+  test('checks and keywords each mark their own words', () => {
     const text = 'Really, the class was fine.'
     const { ranges } = analyze(text, { keywords: ['class', 'span', 'text', 'border'], checks: { lyWords: true } })
-    const html = render(text, ranges)
-    const div = html.replace(/<span class="([^"]*)">/g, '[$1|').replace(/<\/span>/g, ']')
-    expect(div).toBe('[text-warning border-bottom border-warning|Really], the [text-danger border-bottom border-danger|class] was fine.')
+    expect(pieces(text, ranges)).toEqual([
+      ['Really', 'text-warning border-bottom border-warning'],
+      ['class', 'text-danger border-bottom border-danger'],
+    ])
   })
 
-  test('overlapping checks share one span per piece of text', () => {
+  test('overlapping checks share one piece of text', () => {
     const text = 'It was written badly.'
     const { ranges } = analyze(text, { keywords: ['written'], checks: { passive: true } })
-    expect(render(text, ranges)).toBe(
-      'It <span class="wc-passive">was </span><span class="text-danger border-bottom border-danger wc-passive">written</span> badly.'
-    )
+    expect(pieces(text, ranges)).toEqual([
+      ['was ', 'wc-passive'],
+      ['written', 'text-danger border-bottom border-danger wc-passive'],
+    ])
   })
 
+  test("a keyword's red beats the yellow of -ly words", () => {
+    const text = 'really nice'
+    const { ranges } = analyze(text, { keywords: ['really'], checks: { lyWords: true } })
+    expect(pieces(text, ranges)).toEqual([['really', 'text-danger border-bottom border-danger']])
+  })
+
+  test('no ranges, no pieces', () => expect(segments([])).toEqual([]))
+})
+
+test('uncommon words on separate lines are counted separately', () => {
+  expect(uncommonWords('banana\nbanana\n\nbanana mango')).toEqual([['banana', 3]])
+})
+
+test.describe('analyze', () => {
   test('counts every check even when it is off', () => {
     const text = "It can't be helped, it was decided quickly."
     const { ranges, counts } = analyze(text, { keywords: [], checks: {} })

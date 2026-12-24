@@ -1,5 +1,5 @@
-const { test, expect } = require('@playwright/test')
-const { openApp, editor, overlay, clearEditor, expectInSync, paste: pasteInto } = require('./helpers')
+import { test, expect } from '@playwright/test'
+import { openApp, editor, overlay, clearEditor, expectInSync, paste as pasteInto } from './helpers'
 
 const paste = (page, data) => pasteInto(editor(page), data)
 

@@ -1,0 +1,162 @@
+// The editor: plain text on ProseMirror. The document is a list of lines, so
+// "line 1\nline 2" is two line nodes, and highlights are decorations drawn on
+// the text itself.
+import { baseKeymap, splitBlock } from 'prosemirror-commands'
+import { closeHistory, history, redo, undo } from 'prosemirror-history'
+import { keymap } from 'prosemirror-keymap'
+import { Fragment, Schema, Slice, type Node } from 'prosemirror-model'
+import { EditorState, Plugin, PluginKey, Selection, type Transaction } from 'prosemirror-state'
+import { Decoration, DecorationSet, EditorView } from 'prosemirror-view'
+import type { Segment } from './analysis'
+
+const schema = new Schema({
+  nodes: {
+    doc: { content: 'line+' },
+    line: {
+      content: 'text*',
+      parseDOM: ['p', 'div', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'].map(tag => ({ tag })),
+      toDOM: () => ['div', 0],
+    },
+    text: {},
+  },
+})
+
+function toLines(text: string) {
+  return text
+    .split(/\r\n?|\n/)
+    .map(line => schema.node('line', null, line ? schema.text(line) : undefined))
+}
+
+function toText(node: Node | Fragment) {
+  const lines: string[] = []
+  node.forEach(line => lines.push(line.textContent))
+  return lines.join('\n')
+}
+
+// Open at both ends, so pasted text joins the line it lands in.
+const toSlice = (text: string) => new Slice(Fragment.from(toLines(text)), 1, 1)
+
+const highlightKey = new PluginKey<DecorationSet>('highlights')
+
+// Segments arrive in text order. Each earlier line adds one character to the
+// text (its line break) but two positions to the document (its end and the next
+// one's start), so a position is the text offset + line index + 1.
+function toDecorations(doc: Node, segments: Segment[]) {
+  const decorations: Decoration[] = []
+  let s = 0
+  let lineStart = 0
+  doc.forEach((line, _, index) => {
+    const lineEnd = lineStart + line.content.size
+    while (s < segments.length) {
+      const { start, end, className } = segments[s]!
+      const from = Math.max(start, lineStart)
+      const to = Math.min(end, lineEnd)
+      if (from < to) decorations.push(Decoration.inline(from + index + 1, to + index + 1, { class: className }))
+      if (end > lineEnd) break
+      s++
+    }
+    lineStart = lineEnd + 1
+  })
+  return DecorationSet.create(doc, decorations)
+}
+
+const highlights = new Plugin<DecorationSet>({
+  key: highlightKey,
+  state: {
+    init: () => DecorationSet.empty,
+    apply: (tr, current) => tr.getMeta(highlightKey) ?? current.map(tr.mapping, tr.doc),
+  },
+  props: {
+    decorations: state => highlightKey.getState(state),
+  },
+})
+
+const isEmpty = (doc: Node) => doc.childCount === 1 && doc.firstChild!.content.size === 0
+
+interface Options {
+  id: string
+  className: string
+  placeholder: string
+  onchange: (text: string) => void
+}
+
+export class TextEditor {
+  private view: EditorView
+
+  constructor(parent: HTMLElement, { id, className, placeholder, onchange }: Options) {
+    this.view = new EditorView({ mount: parent }, {
+      state: EditorState.create({
+        doc: schema.node('doc', null, toLines('')),
+        plugins: [
+          history(),
+          keymap({ 'Mod-z': undo, 'Mod-Shift-z': redo, 'Mod-y': redo, 'Shift-Enter': splitBlock }),
+          keymap(baseKeymap),
+          highlights,
+        ],
+      }),
+      attributes: state => ({
+        id,
+        class: className,
+        role: 'textbox',
+        'aria-multiline': 'true',
+        'aria-label': 'Your text',
+        spellcheck: 'false',
+        placeholder,
+        ...(isEmpty(state.doc) && { 'data-empty': '' }),
+      }),
+      dispatchTransaction: tr => {
+        this.view.updateState(this.view.state.apply(tr))
+        if (tr.docChanged) onchange(toText(tr.doc))
+      },
+      clipboardTextSerializer: slice => toText(slice.content),
+      handlePaste: (view, event) => {
+        // Always the plain text, never the formatting it came with.
+        this.insert(view.state.tr, event.clipboardData?.getData('text/plain'))
+        return true
+      },
+      handleDrop: (view, event, _slice, moved) => {
+        if (moved) return false
+        const target = view.posAtCoords({ left: event.clientX, top: event.clientY })
+        const text = event.dataTransfer?.getData('text/plain')
+        if (!target || !text) return false
+        const tr = view.state.tr
+        this.insert(tr.setSelection(Selection.near(tr.doc.resolve(target.pos))), text)
+        view.focus()
+        return true
+      },
+      handleDOMEvents: {
+        // Bold, italic and so on, from shortcuts or the mobile text menu.
+        beforeinput: (_, event) => {
+          if (!event.inputType.startsWith('format')) return false
+          event.preventDefault()
+          return true
+        },
+      },
+    })
+  }
+
+  // closeHistory makes the change its own undo step, apart from any typing.
+  private insert(tr: Transaction, text: string | undefined) {
+    if (text) this.view.dispatch(closeHistory(tr.replaceSelection(toSlice(text)).scrollIntoView()))
+  }
+
+  // Replaces everything. Like any other edit, it can be undone.
+  setText(text: string) {
+    const { tr } = this.view.state
+    tr.replaceWith(0, tr.doc.content.size, toLines(text))
+    this.view.dispatch(closeHistory(tr.setSelection(Selection.atEnd(tr.doc))))
+  }
+
+  highlight(segments: Segment[]) {
+    const { tr, doc } = this.view.state
+    this.view.dispatch(tr.setMeta(highlightKey, toDecorations(doc, segments)))
+  }
+
+  focus() {
+    this.view.focus()
+  }
+
+  destroy() {
+    this.view.destroy()
+  }
+}

@@ -1,5 +1,5 @@
-const { test, expect } = require('@playwright/test')
-const { openApp, editor, overlay, clearEditor, expectInSync, addKeyword, openSection } = require('./helpers')
+import { test, expect } from '@playwright/test'
+import { openApp, editor, overlay, clearEditor, expectInSync, addKeyword, openSection } from './helpers'
 
 const danger = page => overlay(page).locator('span.text-danger')
 const warning = page => overlay(page).locator('span.text-warning')

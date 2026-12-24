@@ -1,5 +1,5 @@
-const { test, expect } = require('@playwright/test')
-const { openApp, editor, overlay, clearEditor, expectInSync, addKeyword } = require('./helpers')
+import { test, expect } from '@playwright/test'
+import { openApp, editor, overlay, clearEditor, expectInSync, addKeyword } from './helpers'
 
 test.beforeEach(async ({ page }) => {
   await openApp(page)

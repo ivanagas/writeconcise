@@ -1,5 +1,5 @@
-const { test, expect } = require('@playwright/test')
-const { openApp, editor, clearEditor, addKeyword, openSection } = require('./helpers')
+import { test, expect } from '@playwright/test'
+import { openApp, editor, overlay, clearEditor, addKeyword, openSection } from './helpers'
 
 const total = page => page.locator('#word-count').getByText('Total:').locator('span')
 const highlighted = page => page.locator('#word-count').getByText('Highlighted:').locator('span')
@@ -67,7 +67,7 @@ test.describe('word limit', () => {
   })
 
   test('words over the limit are shaded in the editor', async ({ page }) => {
-    const over = page.locator('#input-overlay span.wc-over')
+    const over = overlay(page).locator('span.wc-over')
     await clearEditor(page)
     await page.keyboard.type('one two three four five six')
     await expect(over).toHaveCount(0)
@@ -89,7 +89,7 @@ test.describe('word limit', () => {
     await page.reload()
     await clearEditor(page)
     await page.keyboard.type('alpha beta gamma delta')
-    await expect(page.locator('#input-overlay span.wc-over')).toHaveText(['gamma delta'])
+    await expect(overlay(page).locator('span.wc-over')).toHaveText(['gamma delta'])
   })
 
   test('the limit is remembered and opens Word Count on reload', async ({ page }) => {
