@@ -2,7 +2,8 @@
 import { test, expect } from '@playwright/test'
 import {
   looksLikeWriting, keywordEventProperties, countWords, findLongSentences, findPassive,
-  findRepeated, findKeywords, findOverLimit, analyze, segments, uncommonWords, frequentWords, FILLER_WORDS
+  findRepeated, findKeywords, findOverLimit, analyze, segments, uncommonWords, frequentWords, FILLER_WORDS,
+  wordsLost, compareSentences
 } from '../src/lib/analysis'
 
 const texts = (text, ranges) => ranges.map(r => text.slice(r.start, r.end))
@@ -156,4 +157,21 @@ test('frequentWords needs three uses in two articles, and puts the most widespre
     { word: 'leverage', count: 3, articles: 3 },
     { word: 'synergy', count: 5, articles: 2 },
   ])
+})
+
+test('wordsLost counts words that are in none of the other texts', () => {
+  expect(wordsLost('a b c', ['c b a'])).toBe(0)
+  expect(wordsLost('a a b', ['a'])).toBe(2)
+  expect(wordsLost('a b c', ['a', 'b'])).toBe(1)
+})
+
+test('compareSentences marks what is no longer there', () => {
+  const earlier = 'Same. Cut this!\nSame again'
+  const pieces = compareSentences(earlier, 'Same.\nSame again')
+  expect(pieces).toEqual([
+    { text: 'Same.', gone: false },
+    { text: ' Cut this!', gone: true },
+    { text: '\nSame again', gone: false },
+  ])
+  expect(pieces.map(({ text }) => text).join('')).toBe(earlier)
 })

@@ -37,6 +37,11 @@ export class Articles {
     return this.open !== null || this.text !== EXAMPLE_TEXT
   }
 
+  // What's saved of the article in the editor.
+  get openSummary() {
+    return this.list.find(({ id }) => id === this.open?.id)
+  }
+
   static get lastOpen() {
     return sessionStorage.getItem(SESSION_KEY)
   }
@@ -157,11 +162,20 @@ export class Articles {
     this.load(article.body)
   }
 
+  // Puts the article as it is now in its version history. Call it before
+  // replacing the text with something people may want to go back from. False if
+  // the latest writing couldn't be saved first.
+  async keepVersion(): Promise<boolean> {
+    if (!(await this.flush())) return false
+    if (this.open) await api.keepVersion(this.open.id)
+    return true
+  }
+
   // Resolves to a function that brings the article back.
   async delete(id: string) {
     const isOpen = id === this.open?.id
     if (isOpen && !(await this.flush())) return
-    const { body } = await api.deleteArticle(id)
+    await api.deleteArticle(id)
     this.list = this.list.filter(article => article.id !== id)
     if (isOpen) {
       this.setOpen(null)
@@ -169,7 +183,7 @@ export class Articles {
       this.load('')
     }
     return async () => {
-      const article = await api.saveArticle(id, body, null)
+      const article = await api.undeleteArticle(id)
       this.list = [article, ...this.list]
     }
   }

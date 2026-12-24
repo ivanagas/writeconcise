@@ -4,10 +4,11 @@
   interface Props {
     title: string
     onclose: () => void
+    wide?: boolean
     children: Snippet
   }
 
-  let { title, onclose, children }: Props = $props()
+  let { title, onclose, wide = false, children }: Props = $props()
 
   $effect(() => {
     document.body.classList.add('modal-open')
@@ -24,7 +25,7 @@
 <!-- Escape does the same for the keyboard. -->
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <div class="modal d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="modal-1-title" {onclick}>
-  <div class="modal-dialog" role="document">
+  <div class={['modal-dialog', wide && 'modal-lg']} role="document">
     <div class="modal-content">
       <div class="modal-header">
         <h5 id="modal-1-title" class="modal-title">{title}</h5>

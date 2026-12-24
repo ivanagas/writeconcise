@@ -8,3 +8,20 @@ export const pool = new pg.Pool({
 })
 // An idle connection that drops is replaced; without a listener it would crash the process.
 pool.on('error', error => console.error('Idle database connection failed:', error.message))
+
+// Runs queries that have to all work or not happen at all.
+export async function transaction<T>(run: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+  const client = await pool.connect()
+  let broken = false
+  try {
+    await client.query('begin')
+    const result = await run(client)
+    await client.query('commit')
+    return result
+  } catch (error) {
+    await client.query('rollback').catch(() => (broken = true))
+    throw error
+  } finally {
+    client.release(broken)
+  }
+}

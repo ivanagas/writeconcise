@@ -21,7 +21,7 @@ const done = () => Response.json({})
 const withoutNulls = (_: string, value: unknown) => (typeof value === 'string' ? value.replaceAll('\0', '') : value)
 
 async function route(request: Request): Promise<Response> {
-  const [, , resource, id] = new URL(request.url).pathname.split('/')
+  const [, , resource, id, action] = new URL(request.url).pathname.split('/')
   if (resource === 'auth') return reportingFailedEmail(() => auth.handler(request))
 
   const session = await auth.api.getSession({ headers: request.headers })
@@ -31,10 +31,10 @@ async function route(request: Request): Promise<Response> {
   if (id !== undefined && !z.uuid().safeParse(id).success) return fail(404, 'Not found')
   const input = async <T>(schema: z.ZodType<T>) => schema.parse(JSON.parse(await request.text(), withoutNulls))
 
-  switch (`${request.method} ${resource}${id ? '/id' : ''}`) {
+  switch (`${request.method} ${resource}${id ? '/id' : ''}${action ? `/${action}` : ''}`) {
     case 'GET library': {
       const [articles, sets, defaults] = await Promise.all([
-        store.listArticles(userId), store.listSets(userId), store.getDefaults(userId),
+        store.listArticles(userId), store.listSets(userId), store.getDefaults(userId), store.purgeDeleted(),
       ])
       return Response.json({ user: { id: userId, email: session.user.email }, articles, sets, defaults })
     }
@@ -52,9 +52,19 @@ async function route(request: Request): Promise<Response> {
       const saved = await store.saveArticle(userId, id!, body, revision)
       return saved ? Response.json(saved) : fail(409, 'This article changed somewhere else')
     }
-    case 'DELETE articles/id': {
-      const deleted = await store.deleteArticle(userId, id!)
-      return deleted ? Response.json(deleted) : fail(404, 'Not found')
+    case 'DELETE articles/id':
+      return (await store.deleteArticle(userId, id!)) ? done() : fail(404, 'Not found')
+    case 'POST articles/id/undelete': {
+      const article = await store.undeleteArticle(userId, id!)
+      return article ? Response.json(article) : fail(404, 'Not found')
+    }
+    case 'GET articles/id/versions':
+      return Response.json(await store.listVersions(userId, id!))
+    case 'POST articles/id/versions':
+      return (await store.keepCurrentVersion(userId, id!)) ? done() : fail(404, 'Not found')
+    case 'GET versions/id': {
+      const version = await store.getVersion(userId, id!)
+      return version ? Response.json(version) : fail(404, 'Not found')
     }
     case 'PUT sets': {
       const { name, words } = await input(setInput)

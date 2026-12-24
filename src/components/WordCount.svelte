@@ -7,10 +7,12 @@
     text: string
     highlighted: number
     limit: number
+    // The most words this article has had; 0 if it isn't saved.
+    longest: number
     onlimit: (limit: number) => void
   }
 
-  let { text, highlighted, limit, onlimit }: Props = $props()
+  let { text, highlighted, limit, longest, onlimit }: Props = $props()
 
   // Someone working to a limit wants to see it straight away.
   let open = $state(false)
@@ -19,6 +21,7 @@
   })
 
   const total = $derived(countWords(text))
+  const cut = $derived(total ? Math.max(0, longest - total) : 0)
   const overBy = $derived(total - limit)
   const progress = $derived(Math.min(100, Math.round((total / limit) * 100)))
 
@@ -34,6 +37,11 @@
   <div class="row">
     <h5>Total: <span class="text-info">{total}</span></h5>
   </div>
+  {#if cut}
+    <div class="row">
+      <h5 title="Compared with its longest draft, {longest.toLocaleString()} words">Cut: <span class="text-success words-cut">{cut} ({Math.round((cut / longest) * 100)}%)</span></h5>
+    </div>
+  {/if}
   <div class="row">
     <h5>Highlighted: <span class="text-info">{highlighted}</span></h5>
   </div>

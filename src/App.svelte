@@ -9,6 +9,7 @@
   import FrequentWords from './components/FrequentWords.svelte'
   import Highlight from './components/Highlight.svelte'
   import HighlightSets from './components/HighlightSets.svelte'
+  import History from './components/History.svelte'
   import SignIn from './components/SignIn.svelte'
   import UncommonWords from './components/UncommonWords.svelte'
   import WordCount from './components/WordCount.svelte'
@@ -33,6 +34,7 @@
   let showSignIn = $state(false)
   // The email address the account dialog is open for.
   let accountDialog = $state('')
+  let showHistory = $state(false)
   let restoring = $state(accountsEnabled)
 
   const empty = $derived(text.trim() === '')
@@ -164,6 +166,9 @@
           <span class="text-info text-link clear-text" {...pressable(() => editor.setText(''))}>Clear text</span>
         {/if}
         {#if account.user}
+          {#if articles.open}
+            <span class="ms-3 text-info text-link history" {...pressable(() => (showHistory = true))}>History</span>
+          {/if}
           <span class="ms-3 save-status {articles.status === 'saved' || articles.status === 'saving' ? 'text-secondary' : 'text-danger'}" role="status">{STATUS[articles.status]}</span>
         {/if}
         {#if articles.notice}
@@ -188,7 +193,7 @@
       {#if account.user}
         <FrequentWords {keywords} />
       {/if}
-      <WordCount {text} highlighted={analysis.counts.keywords} limit={wordLimit} onlimit={setWordLimit} />
+      <WordCount {text} highlighted={analysis.counts.keywords} limit={wordLimit} longest={articles.openSummary?.longestWords ?? 0} onlimit={setWordLimit} />
       <Checks settings={checks} counts={analysis.counts} />
       {#if account.user}
         <DefaultSettings {account} current={settings} />
@@ -204,6 +209,10 @@
 
 {#if accountDialog}
   <AccountDialog email={accountDialog} onclose={() => (accountDialog = '')} ondelete={deleteAccount} />
+{/if}
+
+{#if showHistory && articles.open}
+  <History {articles} {text} onrestore={value => editor.setText(value)} onclose={() => (showHistory = false)} />
 {/if}
 
 {#if showSignIn}
