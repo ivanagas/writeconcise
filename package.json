@@ -9,26 +9,31 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "migrate": "node scripts/migrate.mjs",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "lint": "eslint .",
     "test": "playwright test"
   },
   "dependencies": {
+    "better-auth": "^1.7.32",
     "bootstrap": "^5.3.9",
+    "pg": "^8.23.1",
     "posthog-js": "^1.467.13",
     "prosemirror-commands": "^1.7.3",
     "prosemirror-history": "^1.5.3",
     "prosemirror-keymap": "^1.2.3",
     "prosemirror-model": "^1.26.0",
     "prosemirror-state": "^1.4.4",
-    "prosemirror-view": "^1.45.0"
+    "prosemirror-view": "^1.45.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.1",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
     "eslint": "^10.17.0",
     "eslint-plugin-svelte": "^3.24.1",
     "globals": "^17.15.1",

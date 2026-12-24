@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte'
   import { keywordEventProperties, looksLikeWriting } from '../lib/analysis'
   import { track } from '../lib/analytics'
   import type { Keywords } from '../lib/keywords.svelte'
@@ -10,9 +11,10 @@
     editorEmpty: boolean
     onTryIt: () => void
     onMoveToEditor: (text: string, mode: 'replace' | 'append') => void
+    children?: Snippet
   }
 
-  let { keywords, editorEmpty, onTryIt, onMoveToEditor }: Props = $props()
+  let { keywords, editorEmpty, onTryIt, onMoveToEditor, children }: Props = $props()
 
   let value = $state('')
   let warning = $state('')
@@ -133,6 +135,7 @@
       {/each}
     </div>
   </div>
+  {@render children?.()}
 </Section>
 
 <style>

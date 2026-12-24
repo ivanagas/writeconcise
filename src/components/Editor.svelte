@@ -4,11 +4,11 @@
   import { TextEditor } from '../lib/editor'
 
   interface Props {
-    text: string
     segments: Segment[]
+    onchange: (text: string) => void
   }
 
-  let { text = $bindable(), segments }: Props = $props()
+  let { segments, onchange }: Props = $props()
 
   let element: HTMLElement
   let editor = $state.raw<TextEditor>()
@@ -18,7 +18,7 @@
       id: 'good-input',
       className: 'editor',
       placeholder: 'Paste or write your text here, then use Highlight to find words to cut.',
-      onchange: value => (text = value),
+      onchange: value => onchange(value),
     })
     editor.focus()
     return () => editor?.destroy()
@@ -28,6 +28,11 @@
 
   export function setText(value: string) {
     editor?.setText(value)
+  }
+
+  // Opens another article: unlike setText, undo doesn't go back past it.
+  export function load(value: string) {
+    editor?.load(value)
   }
 </script>
 

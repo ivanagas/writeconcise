@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { untrack } from 'svelte'
   import { countWords } from '../lib/analysis'
   import { track } from '../lib/analytics'
   import Section from './Section.svelte'
@@ -8,12 +7,16 @@
     text: string
     highlighted: number
     limit: number
+    onlimit: (limit: number) => void
   }
 
-  let { text, highlighted, limit = $bindable() }: Props = $props()
+  let { text, highlighted, limit, onlimit }: Props = $props()
 
   // Someone working to a limit wants to see it straight away.
-  let open = $state(untrack(() => limit > 0))
+  let open = $state(false)
+  $effect(() => {
+    if (limit > 0) open = true
+  })
 
   const total = $derived(countWords(text))
   const overBy = $derived(total - limit)
@@ -21,13 +24,9 @@
 
   function setLimit(event: Event & { currentTarget: HTMLInputElement }) {
     const parsed = parseInt(event.currentTarget.value, 10)
-    limit = parsed > 0 ? parsed : 0
-    if (limit) {
-      localStorage.setItem('wordTarget', String(limit))
-      track('word limit set', { limit })
-    } else {
-      localStorage.removeItem('wordTarget')
-    }
+    const next = parsed > 0 ? parsed : 0
+    onlimit(next)
+    if (next) track('word limit set', { limit: next })
   }
 </script>
 

@@ -1,7 +1,7 @@
 // Pure text analysis for the editor. Every check returns character ranges on
 // the plain text, and segments() turns all of them into the pieces the editor
 // highlights.
-import commonWords from './commonWords'
+import commonWords from './commonWords.js'
 
 export type Kind = 'keyword' | 'contraction' | 'ly' | 'long' | 'passive' | 'repeat' | 'over'
 
@@ -206,15 +206,46 @@ export function analyze(text: string, { keywords = [], checks = {}, wordLimit = 
   return { ranges, counts }
 }
 
-// Words worth a look because they come up three or more times, most used first.
-export function uncommonWords(text: string): [word: string, count: number][] {
+function countUncommon(text: string) {
   const counts = new Map<string, number>()
   for (const [raw] of text.matchAll(/\S+/g)) {
     const word = raw.replace(/[^\w'’-]/g, '').toLowerCase()
     if (word.length < 3 || commonSet.has(word)) continue
     counts.set(word, (counts.get(word) ?? 0) + 1)
   }
-  return [...counts].filter(([, n]) => n > 2).sort((a, b) => b[1] - a[1])
+  return counts
+}
+
+// Words worth a look because they come up three or more times, most used first.
+export function uncommonWords(text: string): [word: string, count: number][] {
+  return [...countUncommon(text)].filter(([, n]) => n > 2).sort((a, b) => b[1] - a[1])
+}
+
+export interface FrequentWord {
+  word: string
+  count: number
+  articles: number
+}
+
+const MAX_FREQUENT_WORDS = 30
+
+// Uncommon words someone leans on across their writing: three or more uses, in
+// at least two articles. The ones in the most articles come first, so a word
+// that is just one article's subject doesn't win.
+export function frequentWords(texts: string[]): FrequentWord[] {
+  const totals = new Map<string, FrequentWord>()
+  for (const text of texts) {
+    for (const [word, count] of countUncommon(text)) {
+      const total = totals.get(word) ?? { word, count: 0, articles: 0 }
+      total.count += count
+      total.articles++
+      totals.set(word, total)
+    }
+  }
+  return [...totals.values()]
+    .filter(({ count, articles }) => count > 2 && articles > 1)
+    .sort((a, b) => b.articles - a.articles || b.count - a.count)
+    .slice(0, MAX_FREQUENT_WORDS)
 }
 
 const KIND_CLASSES: Record<Kind, string> = {
