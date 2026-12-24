@@ -33,7 +33,7 @@
     {#if step === 'start'}
       <button type="button" class="btn btn-outline-danger" onclick={() => (step = 'confirm')}>Delete account</button>
     {:else}
-      <p>This deletes your account, articles, highlight sets and defaults. You can't undo it. Copy anything you want to keep first.</p>
+      <p>This deletes your account, articles, highlight sets and defaults. You can't undo it. Download anything you want to keep first.</p>
       {#if failed}
         <div class="alert alert-danger" role="alert">That didn't work, and nothing was deleted. Try again.</div>
       {/if}

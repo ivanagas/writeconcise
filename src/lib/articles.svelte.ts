@@ -1,9 +1,11 @@
 // The signed-in person's articles, and saving the open one as they write.
 import { EXAMPLE_TEXT } from './analysis'
 import { api, ApiError, type ArticleSummary } from './api'
+import type { Draft } from './export'
 
 const SAVE_DELAY = 800
 const MAX_RETRY_DELAY = 30_000
+const LOADED_AT_ONCE = 5
 
 // The article open in this tab, so a reload comes back to it. Set but empty
 // means a session that has started without an article yet.
@@ -155,6 +157,24 @@ export class Articles {
     this.status = 'saved'
     this.notice = ''
     this.load(article.body)
+  }
+
+  // Every article in full, including any saved in another tab.
+  async everything(): Promise<Draft[]> {
+    await this.flush()
+    // Text that can't be saved, such as when it's too long, still belongs here.
+    const drafts: Draft[] = this.dirty ? [{ body: this.text, updatedAt: Date.now() }] : []
+    const { articles } = await api.library()
+    for (let i = 0; i < articles.length; i += LOADED_AT_ONCE) {
+      const loaded = await Promise.all(articles.slice(i, i + LOADED_AT_ONCE).map(({ id }) =>
+        api.article(id).catch(error => {
+          // Deleted in another tab since the list was loaded.
+          if (error instanceof ApiError && error.status === 404) return null
+          throw error
+        })))
+      drafts.push(...loaded.filter(article => article !== null))
+    }
+    return drafts
   }
 
   // Resolves to a function that brings the article back.

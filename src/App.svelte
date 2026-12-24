@@ -18,6 +18,7 @@
   import type { Defaults } from './lib/api'
   import { Articles, type SaveStatus } from './lib/articles.svelte'
   import { CheckSettings } from './lib/checks.svelte'
+  import { downloadArticle } from './lib/export'
   import { Keywords } from './lib/keywords.svelte'
   import { pressable } from './lib/pressable'
 
@@ -114,6 +115,11 @@
     keywords.addExamples()
   }
 
+  function exportArticle() {
+    downloadArticle(text)
+    track('article exported')
+  }
+
   // Highlight hands over text that was really someone's writing.
   async function moveToEditor(writing: string, mode: 'replace' | 'append') {
     // Replacing leaves the saved article alone and starts another.
@@ -162,6 +168,9 @@
           <span class="text-info text-link try-example" {...pressable(tryExample)}>Try an example</span>
         {:else}
           <span class="text-info text-link clear-text" {...pressable(() => editor.setText(''))}>Clear text</span>
+        {/if}
+        {#if !empty}
+          <span class="ms-3 text-info text-link export-article" title="Download as Markdown" {...pressable(exportArticle)}>Download .md</span>
         {/if}
         {#if account.user}
           <span class="ms-3 save-status {articles.status === 'saved' || articles.status === 'saving' ? 'text-secondary' : 'text-danger'}" role="status">{STATUS[articles.status]}</span>

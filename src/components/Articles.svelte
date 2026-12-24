@@ -1,6 +1,7 @@
 <script lang="ts">
   import { track } from '../lib/analytics'
   import type { Articles } from '../lib/articles.svelte'
+  import { downloadAll } from '../lib/export'
   import { pressable } from '../lib/pressable'
   import { Undoable } from '../lib/undoable.svelte'
   import Section from './Section.svelte'
@@ -12,6 +13,7 @@
 
   const actions = new Undoable()
   let showAll = $state(false)
+  let exporting = $state<'no' | 'yes' | 'failed'>('no')
   const shown = $derived(showAll ? articles.list : articles.list.slice(0, SHOWN))
 
   const day = (date: string) => new Date(date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
@@ -24,6 +26,19 @@
   function remove(id: string) {
     void actions.run(() => articles.delete(id))
     track('article deleted')
+  }
+
+  async function exportAll() {
+    if (exporting === 'yes') return
+    exporting = 'yes'
+    try {
+      const drafts = await articles.everything()
+      downloadAll(drafts)
+      track('all articles exported', { articles: drafts.length })
+      exporting = 'no'
+    } catch {
+      exporting = 'failed'
+    }
   }
 </script>
 
@@ -45,6 +60,16 @@
           {showAll ? 'Show fewer' : `Show all ${articles.list.length}`}
         </span>
       </div>
+    {/if}
+    {#if articles.list.length}
+      <div class="row">
+        <span class="text-info toggle export-all ps-0" {...pressable(exportAll)}>
+          {exporting === 'yes' ? 'Preparing your download…' : 'Download all as Markdown'}
+        </span>
+      </div>
+    {/if}
+    {#if exporting === 'failed'}
+      <p class="row text-danger export-failed" role="alert">Couldn't download your articles. Try again.</p>
     {/if}
     <UndoNote {actions} />
   </div>
@@ -82,7 +107,8 @@
     white-space: nowrap;
   }
   .hint,
-  .toggle {
+  .toggle,
+  .export-failed {
     font-size: 16px;
   }
 </style>

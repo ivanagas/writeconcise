@@ -18,6 +18,7 @@
   "dependencies": {
     "better-auth": "^1.7.32",
     "bootstrap": "^5.3.9",
+    "fflate": "^0.8.4",
     "pg": "^8.23.1",
     "posthog-js": "^1.467.13",
     "prosemirror-commands": "^1.7.3",
