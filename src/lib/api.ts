@@ -32,6 +32,9 @@ export interface Library {
   defaults: Defaults | null
 }
 
+// The Chrome extension calls the site from its own pages, so it sets this when it's built.
+const ORIGIN = import.meta.env.VITE_API_ORIGIN ?? ''
+
 // status is 0 when the server couldn't be reached.
 export class ApiError extends Error {
   constructor(readonly status: number, readonly code = '') {
@@ -42,8 +45,9 @@ export class ApiError extends Error {
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   let response: Response
   try {
-    response = await fetch(`/api/${path}`, {
+    response = await fetch(`${ORIGIN}/api/${path}`, {
       method,
+      credentials: 'include',
       ...(body !== undefined && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
     })
   } catch {

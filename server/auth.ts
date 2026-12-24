@@ -12,6 +12,8 @@ export const auth = betterAuth({
   baseURL: onVercel
     ? { allowedHosts: ['writeconcise.com', 'www.writeconcise.com', '*.vercel.app'], protocol: 'https' }
     : { allowedHosts: ['localhost:*', '127.0.0.1:*'], protocol: 'http' },
+  // The Chrome extension, and only that one: see extension/manifest.ts.
+  trustedOrigins: ['chrome-extension://fapcihkkaddflocealkejnaechodjjcf'],
   session: { expiresIn: 60 * 60 * 24 * 60 },
   // Counted in the database, because function instances don't share memory.
   rateLimit: { enabled: onVercel, storage: 'database' },

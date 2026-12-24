@@ -4,7 +4,7 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": ["svelte", "vite/client", "node"],
+    "types": ["svelte", "vite/client", "node", "chrome"],
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noUnusedLocals": true,
@@ -12,7 +12,8 @@
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "allowImportingTsExtensions": true
   },
-  "include": ["src", "server", "api", "vite.config.ts", "playwright.config.ts"]
+  "include": ["src", "extension", "server", "api", "vite.config.ts", "playwright.config.ts"]
 }
