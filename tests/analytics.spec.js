@@ -27,7 +27,11 @@ test.use({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebK
 
 async function openTracked(page, url) {
   const events = []
-  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }))
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })
+    // Playwright's default headless browser names itself HeadlessChrome here.
+    Object.defineProperty(Navigator.prototype, 'userAgentData', { get: () => undefined })
+  })
   await page.route(/posthog\.com/, route => {
     for (const e of decode(route.request())) if (e.event) events.push(e)
     return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' })
